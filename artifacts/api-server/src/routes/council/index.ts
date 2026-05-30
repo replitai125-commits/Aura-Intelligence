@@ -1,0 +1,242 @@
+import { Router, type IRouter } from "express";
+import { db, councilSessionsTable, modelResponsesTable, councilSynthesesTable } from "@workspace/db";
+import { eq, desc, sql } from "drizzle-orm";
+import {
+  GetCouncilSessionParams,
+  DeleteCouncilSessionParams,
+  AnalyzeQueryParams,
+  AnalyzeQueryBody,
+  CreateCouncilSessionBody,
+} from "@workspace/api-zod";
+import { runCouncilAnalysis, classifyQuery, type QueryMode } from "../../lib/council-ai";
+import { MODELS_META } from "../../lib/council-models-meta";
+
+const router: IRouter = Router();
+
+router.get("/council/sessions", async (_req, res): Promise<void> => {
+  const sessions = await db
+    .select()
+    .from(councilSessionsTable)
+    .orderBy(desc(councilSessionsTable.createdAt));
+  res.json(sessions);
+});
+
+router.post("/council/sessions", async (req, res): Promise<void> => {
+  const parsed = CreateCouncilSessionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const mode = parsed.data.mode ?? classifyQuery(parsed.data.query);
+
+  const [session] = await db
+    .insert(councilSessionsTable)
+    .values({
+      query: parsed.data.query,
+      mode,
+      status: "pending",
+    })
+    .returning();
+
+  res.status(201).json(session);
+});
+
+router.get("/council/sessions/:id", async (req, res): Promise<void> => {
+  const params = GetCouncilSessionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [session] = await db
+    .select()
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id));
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const modelResponses = await db
+    .select()
+    .from(modelResponsesTable)
+    .where(eq(modelResponsesTable.sessionId, session.id))
+    .orderBy(modelResponsesTable.id);
+
+  const syntheses = await db
+    .select()
+    .from(councilSynthesesTable)
+    .where(eq(councilSynthesesTable.sessionId, session.id));
+
+  const synthesis = syntheses[0] ?? null;
+
+  res.json({
+    ...session,
+    modelResponses: modelResponses.map((r) => ({
+      ...r,
+      assumptions: r.assumptions as string[],
+    })),
+    synthesis: synthesis
+      ? {
+          ...synthesis,
+          agreements: synthesis.agreements as string[],
+          disagreements: synthesis.disagreements as string[],
+          uniqueInsights: synthesis.uniqueInsights as string[],
+          decisionMatrix: synthesis.decisionMatrix as object[],
+          evidenceGaps: synthesis.evidenceGaps as string[],
+          whatWouldChangeAnswer: synthesis.whatWouldChangeAnswer as string[],
+          followUpQuestions: synthesis.followUpQuestions as string[],
+          actionPlan: synthesis.actionPlan as string[] | null,
+        }
+      : null,
+  });
+});
+
+router.delete("/council/sessions/:id", async (req, res): Promise<void> => {
+  const params = DeleteCouncilSessionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [session] = await db
+    .delete(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id))
+    .returning();
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => {
+  const params = AnalyzeQueryParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = AnalyzeQueryBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [session] = await db
+    .select()
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id));
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  await db
+    .update(councilSessionsTable)
+    .set({ status: "processing", updatedAt: new Date() })
+    .where(eq(councilSessionsTable.id, session.id));
+
+  const savedModelResponses: Array<{ id: number; modelIndex: number }> = [];
+
+  try {
+    await runCouncilAnalysis(
+      parsed.data.query,
+      session.mode as QueryMode,
+      res,
+      async (modelIndex, response, assumptions, confidence) => {
+        const modelMeta = MODELS_META[modelIndex];
+        const [saved] = await db
+          .insert(modelResponsesTable)
+          .values({
+            sessionId: session.id,
+            modelName: modelMeta.name,
+            modelLabel: modelMeta.label,
+            response,
+            assumptions,
+            confidence,
+          })
+          .returning();
+        savedModelResponses.push({ id: saved.id, modelIndex });
+      },
+      async (synthesisData) => {
+        const s = synthesisData as Record<string, unknown>;
+        await db.insert(councilSynthesesTable).values({
+          sessionId: session.id,
+          summary: (s.summary as string) ?? "",
+          agreements: (s.agreements as string[]) ?? [],
+          disagreements: (s.disagreements as string[]) ?? [],
+          uniqueInsights: (s.uniqueInsights as string[]) ?? [],
+          conflictAnalysis: (s.conflictAnalysis as string) ?? "",
+          decisionMatrix: (s.decisionMatrix as object[]) ?? [],
+          evidenceGaps: (s.evidenceGaps as string[]) ?? [],
+          whatWouldChangeAnswer: (s.whatWouldChangeAnswer as string[]) ?? [],
+          followUpQuestions: (s.followUpQuestions as string[]) ?? [],
+          actionPlan: (s.actionPlan as string[] | null) ?? null,
+        });
+      }
+    );
+
+    await db
+      .update(councilSessionsTable)
+      .set({ status: "complete", updatedAt: new Date() })
+      .where(eq(councilSessionsTable.id, session.id));
+  } catch (err) {
+    req.log.error({ err }, "Council analysis failed");
+    await db
+      .update(councilSessionsTable)
+      .set({ status: "error", updatedAt: new Date() })
+      .where(eq(councilSessionsTable.id, session.id));
+    res.write(`data: ${JSON.stringify({ type: "error", message: "Analysis failed" })}\n\n`);
+  }
+
+  res.end();
+});
+
+router.get("/council/stats", async (_req, res): Promise<void> => {
+  const total = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(councilSessionsTable);
+
+  const completed = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.status, "complete"));
+
+  const byMode = await db
+    .select({
+      mode: councilSessionsTable.mode,
+      count: sql<number>`count(*)`,
+    })
+    .from(councilSessionsTable)
+    .groupBy(councilSessionsTable.mode);
+
+  const recentSessions = await db
+    .select()
+    .from(councilSessionsTable)
+    .orderBy(desc(councilSessionsTable.createdAt))
+    .limit(5);
+
+  const sessionsByMode: Record<string, number> = {};
+  for (const row of byMode) {
+    sessionsByMode[row.mode] = Number(row.count);
+  }
+
+  res.json({
+    totalSessions: Number(total[0]?.count ?? 0),
+    completedSessions: Number(completed[0]?.count ?? 0),
+    sessionsByMode,
+    recentSessions,
+  });
+});
+
+export default router;

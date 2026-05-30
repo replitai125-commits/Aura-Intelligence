@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: council
+    description: AI Model Council operations
+  - name: openai
+    description: OpenAI AI chat operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,243 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /council/sessions:
+    get:
+      operationId: listCouncilSessions
+      tags: [council]
+      summary: List all council sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CouncilSession"
+    post:
+      operationId: createCouncilSession
+      tags: [council]
+      summary: Create a new council session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CouncilSessionInput"
+      responses:
+        "201":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouncilSession"
+
+  /council/sessions/{id}:
+    get:
+      operationId: getCouncilSession
+      tags: [council]
+      summary: Get a council session with all model responses and synthesis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Full session with responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouncilSessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteCouncilSession
+      tags: [council]
+      summary: Delete a council session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /council/sessions/{id}/analyze:
+    post:
+      operationId: analyzeQuery
+      tags: [council]
+      summary: Run the AI council on a query (streams SSE)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryInput"
+      responses:
+        "200":
+          description: SSE stream of model responses and synthesis
+          content:
+            text/event-stream: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /council/stats:
+    get:
+      operationId: getCouncilStats
+      tags: [council]
+      summary: Get aggregate stats across all council sessions
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouncilStats"
+
+  /openai/conversations:
+    get:
+      operationId: listOpenaiConversations
+      tags: [openai]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiConversation"
+    post:
+      operationId: createOpenaiConversation
+      tags: [openai]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
+
+  /openai/conversations/{id}:
+    get:
+      operationId: getOpenaiConversation
+      tags: [openai]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+    delete:
+      operationId: deleteOpenaiConversation
+      tags: [openai]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+
+  /openai/conversations/{id}/messages:
+    get:
+      operationId: listOpenaiMessages
+      tags: [openai]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiMessage"
+    post:
+      operationId: sendOpenaiMessage
+      tags: [openai]
+      summary: Send a text message and receive a streaming text response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiMessageInput"
+      responses:
+        "200":
+          description: SSE stream of assistant text chunks
+          content:
+            text/event-stream: {}
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +275,298 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    CouncilSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        query:
+          type: string
+        mode:
+          type: string
+          enum: [factual_verification, strategic_decision, creative_ideation, trade_off_analysis, planning_execution]
+        status:
+          type: string
+          enum: [pending, processing, complete, error]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - query
+        - mode
+        - status
+        - createdAt
+        - updatedAt
+
+    CouncilSessionInput:
+      type: object
+      properties:
+        query:
+          type: string
+          minLength: 1
+        mode:
+          type: ["string", "null"]
+          enum: [factual_verification, strategic_decision, creative_ideation, trade_off_analysis, planning_execution, null]
+      required:
+        - query
+
+    QueryInput:
+      type: object
+      properties:
+        query:
+          type: string
+          minLength: 1
+      required:
+        - query
+
+    ModelResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        modelName:
+          type: string
+        modelLabel:
+          type: string
+        response:
+          type: string
+        assumptions:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sessionId
+        - modelName
+        - modelLabel
+        - response
+        - assumptions
+        - createdAt
+
+    CouncilSynthesis:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        summary:
+          type: string
+        agreements:
+          type: array
+          items:
+            type: string
+        disagreements:
+          type: array
+          items:
+            type: string
+        uniqueInsights:
+          type: array
+          items:
+            type: string
+        conflictAnalysis:
+          type: string
+        decisionMatrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionOption"
+        evidenceGaps:
+          type: array
+          items:
+            type: string
+        whatWouldChangeAnswer:
+          type: array
+          items:
+            type: string
+        followUpQuestions:
+          type: array
+          items:
+            type: string
+        actionPlan:
+          type: ["array", "null"]
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sessionId
+        - summary
+        - agreements
+        - disagreements
+        - uniqueInsights
+        - conflictAnalysis
+        - decisionMatrix
+        - evidenceGaps
+        - whatWouldChangeAnswer
+        - followUpQuestions
+        - createdAt
+
+    DecisionOption:
+      type: object
+      properties:
+        condition:
+          type: string
+        recommendation:
+          type: string
+        rationale:
+          type: string
+      required:
+        - condition
+        - recommendation
+        - rationale
+
+    CouncilSessionDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        query:
+          type: string
+        mode:
+          type: string
+        status:
+          type: string
+        modelResponses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelResponse"
+        synthesis:
+          oneOf:
+            - $ref: "#/components/schemas/CouncilSynthesis"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - query
+        - mode
+        - status
+        - modelResponses
+        - createdAt
+        - updatedAt
+
+    CouncilStats:
+      type: object
+      properties:
+        totalSessions:
+          type: integer
+        sessionsByMode:
+          type: object
+          additionalProperties:
+            type: integer
+        completedSessions:
+          type: integer
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CouncilSession"
+      required:
+        - totalSessions
+        - sessionsByMode
+        - completedSessions
+        - recentSessions
+
+    OpenaiConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+
+    OpenaiMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+
+    OpenaiConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+        - title
+
+    OpenaiMessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+
+    OpenaiConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenaiMessage"
+      required:
+        - id
+        - title
+        - createdAt
+        - messages
+
+    OpenaiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
