@@ -71,8 +71,26 @@ export const GetCouncilSessionResponse = zod.object({
   "summary": zod.string(),
   "agreements": zod.array(zod.string()),
   "disagreements": zod.array(zod.string()),
+  "disagreementPoints": zod.array(zod.object({
+  "point": zod.string(),
+  "reason": zod.string().describe('Why the models disagree (data gap, framing difference, risk tolerance, time horizon, uncertainty, etc.)')
+}).describe('A point of disagreement with an explanation of why')).optional(),
   "uniqueInsights": zod.array(zod.string()),
+  "modelContributions": zod.array(zod.object({
+  "modelLabel": zod.string(),
+  "uniqueInsight": zod.string(),
+  "keyStrength": zod.string()
+}).describe('What a specific model uniquely contributed')).optional(),
   "conflictAnalysis": zod.string(),
+  "resolutionEngine": zod.union([zod.object({
+  "conflictSource": zod.string().describe('Root cause of disagreement (data gap, framing, risk tolerance, time horizon, etc.)'),
+  "ifPrioritizingSpeed": zod.string(),
+  "ifPrioritizingAccuracy": zod.string(),
+  "ifPrioritizingLowRisk": zod.string(),
+  "ifPrioritizingUpside": zod.string(),
+  "ifPrioritizingExecution": zod.string(),
+  "clarificationQuestions": zod.array(zod.string()).describe('Questions that would resolve the disagreement')
+}).describe('Structured resolution paths when models disagree'),zod.null()]).optional(),
   "decisionMatrix": zod.array(zod.object({
   "condition": zod.string(),
   "recommendation": zod.string(),
@@ -81,7 +99,7 @@ export const GetCouncilSessionResponse = zod.object({
   "evidenceGaps": zod.array(zod.string()),
   "whatWouldChangeAnswer": zod.array(zod.string()),
   "followUpQuestions": zod.array(zod.string()),
-  "actionPlan": zod.array(zod.string()).nullish(),
+  "actionPlan": zod.array(zod.string()),
   "createdAt": zod.coerce.date()
 }),zod.null()]).optional(),
   "createdAt": zod.coerce.date(),

@@ -81,6 +81,39 @@ export interface ModelResponse {
   createdAt: string;
 }
 
+/**
+ * Structured resolution paths when models disagree
+ */
+export interface ResolutionEngine {
+  /** Root cause of disagreement (data gap, framing, risk tolerance, time horizon, etc.) */
+  conflictSource: string;
+  ifPrioritizingSpeed: string;
+  ifPrioritizingAccuracy: string;
+  ifPrioritizingLowRisk: string;
+  ifPrioritizingUpside: string;
+  ifPrioritizingExecution: string;
+  /** Questions that would resolve the disagreement */
+  clarificationQuestions: string[];
+}
+
+/**
+ * What a specific model uniquely contributed
+ */
+export interface ModelContribution {
+  modelLabel: string;
+  uniqueInsight: string;
+  keyStrength: string;
+}
+
+/**
+ * A point of disagreement with an explanation of why
+ */
+export interface DisagreementPoint {
+  point: string;
+  /** Why the models disagree (data gap, framing difference, risk tolerance, time horizon, uncertainty, etc.) */
+  reason: string;
+}
+
 export interface DecisionOption {
   condition: string;
   recommendation: string;
@@ -93,14 +126,16 @@ export interface CouncilSynthesis {
   summary: string;
   agreements: string[];
   disagreements: string[];
+  disagreementPoints?: DisagreementPoint[];
   uniqueInsights: string[];
+  modelContributions?: ModelContribution[];
   conflictAnalysis: string;
+  resolutionEngine?: ResolutionEngine | null;
   decisionMatrix: DecisionOption[];
   evidenceGaps: string[];
   whatWouldChangeAnswer: string[];
   followUpQuestions: string[];
-  /** @nullable */
-  actionPlan?: string[] | null;
+  actionPlan: string[];
   createdAt: string;
 }
 

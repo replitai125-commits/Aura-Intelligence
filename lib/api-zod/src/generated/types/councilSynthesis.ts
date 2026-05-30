@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DecisionOption } from './decisionOption';
+import type { DisagreementPoint } from './disagreementPoint';
+import type { ModelContribution } from './modelContribution';
+import type { ResolutionEngine } from './resolutionEngine';
 
 export interface CouncilSynthesis {
   id: number;
@@ -13,13 +16,15 @@ export interface CouncilSynthesis {
   summary: string;
   agreements: string[];
   disagreements: string[];
+  disagreementPoints?: DisagreementPoint[];
   uniqueInsights: string[];
+  modelContributions?: ModelContribution[];
   conflictAnalysis: string;
+  resolutionEngine?: ResolutionEngine | null;
   decisionMatrix: DecisionOption[];
   evidenceGaps: string[];
   whatWouldChangeAnswer: string[];
   followUpQuestions: string[];
-  /** @nullable */
-  actionPlan?: string[] | null;
+  actionPlan: string[];
   createdAt: Date;
 }

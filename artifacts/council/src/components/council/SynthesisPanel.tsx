@@ -1,210 +1,376 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { 
-  CheckCircle2, XCircle, AlertTriangle, Lightbulb, 
-  ArrowRight, FileQuestion, MessageSquarePlus, Activity
+import {
+  CheckCircle2, XCircle, AlertTriangle, Lightbulb,
+  ArrowRight, FileQuestion, MessageSquarePlus, Activity,
+  Target, Brain, Zap, Scale, ChevronDown, ChevronUp,
+  TrendingUp, Crosshair
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import type { CouncilSynthesis, DecisionOption } from "@workspace/api-client-react";
+import type {
+  CouncilSynthesis, DecisionOption, DisagreementPoint,
+  ModelContribution, ResolutionEngine
+} from "@workspace/api-client-react";
+import { cn } from "@/lib/utils";
 
-export interface SynthesisPanelProps {
+interface SynthesisPanelProps {
   synthesis: CouncilSynthesis;
   onFollowUpClick: (query: string) => void;
 }
 
+/* ── helpers ── */
+
+function SectionLabel({ icon: Icon, label, sublabel, color = "text-muted-foreground" }: {
+  icon: React.ElementType; label: string; sublabel?: string; color?: string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Icon className={cn("h-4 w-4 shrink-0", color)} />
+      <div>
+        <div className="text-sm font-semibold text-foreground">{label}</div>
+        {sublabel && <div className="text-xs text-muted-foreground">{sublabel}</div>}
+      </div>
+    </div>
+  );
+}
+
+function ExpandableSection({
+  label, icon, color, count, defaultOpen = false, children,
+}: {
+  label: string; icon: React.ElementType; color?: string;
+  count?: number; defaultOpen?: boolean; children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <button
+        className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors"
+        onClick={() => setOpen(!open)}
+      >
+        <div className="flex items-center gap-2.5">
+          {(() => { const Icon = icon; return <Icon className={cn("h-4 w-4", color ?? "text-muted-foreground")} />; })()}
+          <span className="text-sm font-medium text-foreground">{label}</span>
+          {count != null && (
+            <span className="text-xs text-muted-foreground font-mono">({count})</span>
+          )}
+        </div>
+        {open
+          ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
+          : <ChevronDown className="h-4 w-4 text-muted-foreground" />
+        }
+      </button>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="px-5 pb-5 pt-1 border-t border-border/60"
+        >
+          {children}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+const MODEL_ICONS: Record<string, React.ElementType> = {
+  Analyst: Target,
+  Strategist: Brain,
+  Synthesizer: Zap,
+};
+const MODEL_COLORS: Record<string, string> = {
+  Analyst: "text-sky-500 dark:text-sky-400",
+  Strategist: "text-violet-500 dark:text-violet-400",
+  Synthesizer: "text-emerald-500 dark:text-emerald-400",
+};
+const MODEL_BG: Record<string, string> = {
+  Analyst: "bg-sky-50 dark:bg-sky-400/10 border-sky-200 dark:border-sky-400/20",
+  Strategist: "bg-violet-50 dark:bg-violet-400/10 border-violet-200 dark:border-violet-400/20",
+  Synthesizer: "bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20",
+};
+
+const RESOLUTION_PATHS = [
+  { key: "ifPrioritizingSpeed" as const, label: "Speed", icon: Zap, color: "text-amber-500 dark:text-amber-400" },
+  { key: "ifPrioritizingAccuracy" as const, label: "Accuracy", icon: Target, color: "text-sky-500 dark:text-sky-400" },
+  { key: "ifPrioritizingLowRisk" as const, label: "Low Risk", icon: CheckCircle2, color: "text-emerald-500 dark:text-emerald-400" },
+  { key: "ifPrioritizingUpside" as const, label: "Upside", icon: TrendingUp, color: "text-violet-500 dark:text-violet-400" },
+  { key: "ifPrioritizingExecution" as const, label: "Execution", icon: Crosshair, color: "text-orange-500 dark:text-orange-400" },
+];
+
+/* ── main component ── */
+
 export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelProps) {
+  const disagreements: DisagreementPoint[] = (synthesis.disagreementPoints as DisagreementPoint[] | undefined) ??
+    synthesis.disagreements.map((d: string) => ({ point: d, reason: "" }));
+  const modelContribs: ModelContribution[] = (synthesis.modelContributions as ModelContribution[] | undefined) ?? [];
+  const resolution: ResolutionEngine | null = synthesis.resolutionEngine as ResolutionEngine | null;
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6 }}
-      className="w-full space-y-6"
+      transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
+      className="space-y-4"
     >
-      <Card className="border-primary/30 bg-card overflow-hidden relative shadow-[0_0_40px_rgba(59,130,246,0.05)]">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-accent to-emerald-500" />
-        <CardHeader className="pb-4">
-          <div className="flex items-center gap-2 mb-1">
-            <Activity className="h-5 w-5 text-primary" />
-            <CardTitle className="text-xl">Council Synthesis</CardTitle>
+
+      {/* ── A. Council Summary (hero) ── */}
+      <div className="relative rounded-xl border border-primary/30 bg-card overflow-hidden shadow-sm">
+        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-primary via-accent to-emerald-500" />
+        <div className="px-6 py-5">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10">
+              <Activity className="h-4 w-4 text-primary" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-foreground">Council Summary</div>
+              <div className="text-xs text-muted-foreground">Synthesized answer</div>
+            </div>
           </div>
-          <CardDescription className="text-base text-foreground/90 font-medium leading-relaxed">
+          <p className="text-base leading-relaxed text-foreground font-medium">
             {synthesis.summary}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Agreements */}
-            <div className="space-y-3 p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5">
-              <h3 className="font-mono text-sm font-medium text-emerald-400 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" /> Consensus Points
-              </h3>
-              <ul className="space-y-2">
-                {synthesis.agreements.map((item: string, i: number) => (
-                  <li key={i} className="text-sm flex items-start gap-2 text-foreground/80">
-                    <span className="text-emerald-500 mt-0.5">•</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            
-            {/* Disagreements */}
-            <div className="space-y-3 p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
-              <h3 className="font-mono text-sm font-medium text-amber-400 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" /> Points of Contention
-              </h3>
-              <ul className="space-y-2">
-                {synthesis.disagreements.map((item: string, i: number) => (
-                  <li key={i} className="text-sm flex items-start gap-2 text-foreground/80">
-                    <span className="text-amber-500 mt-0.5">•</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          </p>
+        </div>
+      </div>
+
+      {/* ── B. Agreement Map + C. Disagreement Map ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Agreement signals */}
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-500/5 p-5 space-y-3">
+          <SectionLabel icon={CheckCircle2} label="Agreement Signals" color="text-emerald-600 dark:text-emerald-400"
+            sublabel={`${synthesis.agreements.length} consensus points`} />
+          {synthesis.agreements.length === 0 ? (
+            <p className="text-xs text-muted-foreground italic">No clear consensus detected.</p>
+          ) : (
+            <ul className="space-y-2">
+              {synthesis.agreements.map((item: string, i: number) => (
+                <li key={i} className="flex items-start gap-2 text-sm text-foreground/85">
+                  <span className="text-emerald-500 dark:text-emerald-400 mt-1 shrink-0">✓</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Conflict analysis */}
+        <div className="rounded-xl border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5 p-5 space-y-3">
+          <SectionLabel icon={AlertTriangle} label="Conflict Analysis" color="text-amber-600 dark:text-amber-400"
+            sublabel={`${disagreements.length} disagreement${disagreements.length !== 1 ? "s" : ""}`} />
+          {disagreements.length === 0 ? (
+            <p className="text-xs text-muted-foreground italic">Models are largely aligned.</p>
+          ) : (
+            <ul className="space-y-3">
+              {disagreements.map((d, i) => (
+                <li key={i} className="space-y-1">
+                  <p className="text-sm font-medium text-foreground/90">{d.point}</p>
+                  {d.reason && (
+                    <p className="text-xs text-amber-700 dark:text-amber-400/80 leading-snug">
+                      <span className="font-mono">Why: </span>{d.reason}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* ── D. Unique Model Contributions ── */}
+      {modelContribs.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground px-1">
+            Unique Model Contributions
           </div>
-          
-          <Accordion type="single" collapsible className="w-full">
-            {/* Unique Insights */}
-            <AccordionItem value="insights" className="border-border/50">
-              <AccordionTrigger className="hover:no-underline hover:text-primary transition-colors py-3">
-                <div className="flex items-center gap-2">
-                  <Lightbulb className="h-4 w-4 text-purple-400" />
-                  <span className="font-mono text-sm uppercase tracking-wider">Unique Insights</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {modelContribs.map((mc) => {
+              const Icon = MODEL_ICONS[mc.modelLabel] ?? Brain;
+              return (
+                <div key={mc.modelLabel} className={cn("rounded-xl border p-4 space-y-2.5", MODEL_BG[mc.modelLabel] ?? "bg-muted/30 border-border")}>
+                  <div className="flex items-center gap-2">
+                    <Icon className={cn("h-4 w-4 shrink-0", MODEL_COLORS[mc.modelLabel] ?? "text-muted-foreground")} />
+                    <div>
+                      <div className="text-xs font-semibold text-foreground">{mc.modelLabel}</div>
+                      <div className="text-[11px] text-muted-foreground">{mc.keyStrength}</div>
+                    </div>
+                  </div>
+                  <p className="text-xs text-foreground/85 leading-relaxed">{mc.uniqueInsight}</p>
                 </div>
-              </AccordionTrigger>
-              <AccordionContent className="pt-2 pb-4">
-                <ul className="grid grid-cols-1 gap-2">
-                  {synthesis.uniqueInsights.map((insight: string, i: number) => (
-                    <li key={i} className="text-sm bg-muted/40 p-3 rounded-lg border border-border/40 text-foreground/80">
-                      {insight}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── E. Assumption Check ── */}
+      {synthesis.uniqueInsights && synthesis.uniqueInsights.length > 0 && (
+        <ExpandableSection
+          icon={Lightbulb}
+          label="Unique Insights"
+          color="text-violet-500 dark:text-violet-400"
+          count={synthesis.uniqueInsights.length}
+        >
+          <ul className="space-y-2 mt-3">
+            {synthesis.uniqueInsights.map((insight: string, i: number) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-foreground/85 p-3 rounded-lg bg-muted/40 border border-border/50">
+                <Lightbulb className="h-3.5 w-3.5 text-violet-400 mt-0.5 shrink-0" />
+                {insight}
+              </li>
+            ))}
+          </ul>
+        </ExpandableSection>
+      )}
+
+      {/* ── F. Resolution Engine ── */}
+      {resolution && (
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-border/60 bg-muted/20">
+            <SectionLabel icon={Scale} label="Resolution Engine" color="text-primary"
+              sublabel="Structured paths through disagreement" />
+            {resolution.conflictSource && (
+              <p className="text-xs text-muted-foreground mt-2 ml-6">
+                <span className="font-mono text-amber-600 dark:text-amber-400">Conflict: </span>
+                {resolution.conflictSource}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-border/40">
+            {RESOLUTION_PATHS.map(({ key, label, icon: Icon, color }) => {
+              const value = resolution[key];
+              if (!value) return null;
+              return (
+                <div key={key} className="p-4 bg-card space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <Icon className={cn("h-3.5 w-3.5", color)} />
+                    <span className="text-xs font-semibold text-foreground">If: {label}</span>
+                  </div>
+                  <p className="text-xs text-foreground/80 leading-relaxed">{value}</p>
+                </div>
+              );
+            })}
+          </div>
+          {resolution.clarificationQuestions && resolution.clarificationQuestions.length > 0 && (
+            <div className="px-5 py-4 border-t border-border/60 bg-muted/10">
+              <div className="flex items-center gap-1.5 mb-3">
+                <FileQuestion className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider font-mono">
+                  Clarification questions
+                </span>
+              </div>
+              <ul className="space-y-1.5">
+                {resolution.clarificationQuestions.map((q: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2 text-xs text-foreground/80">
+                    <span className="text-muted-foreground font-mono shrink-0 mt-0.5">{i + 1}.</span>
+                    {q}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── G. Decision Matrix ── */}
+      {synthesis.decisionMatrix && synthesis.decisionMatrix.length > 0 && (
+        <ExpandableSection
+          icon={ArrowRight}
+          label="Decision Matrix"
+          color="text-primary"
+          count={synthesis.decisionMatrix.length}
+          defaultOpen
+        >
+          <div className="mt-3 space-y-2">
+            {synthesis.decisionMatrix.map((option: DecisionOption, i: number) => (
+              <div key={i} className="flex gap-3 p-3 rounded-lg border border-border/60 bg-muted/20">
+                <div className="shrink-0">
+                  <span className="text-xs font-mono text-primary/80 font-medium">{option.condition}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-semibold text-foreground mb-0.5">→ {option.recommendation}</div>
+                  <div className="text-xs text-muted-foreground leading-relaxed">{option.rationale}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </ExpandableSection>
+      )}
+
+      {/* ── H. Action Plan ── */}
+      {synthesis.actionPlan && synthesis.actionPlan.length > 0 && (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 space-y-4">
+          <SectionLabel icon={CheckCircle2} label="Recommended Action Plan" color="text-primary"
+            sublabel="Concrete next steps" />
+          <ol className="space-y-2.5 mt-1">
+            {synthesis.actionPlan.map((step: string, i: number) => (
+              <li key={i} className="flex items-start gap-3">
+                <div className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-mono font-semibold border border-primary/20">
+                  {i + 1}
+                </div>
+                <p className="text-sm text-foreground/90 leading-relaxed pt-0.5">{step}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {/* Evidence Gaps + What Would Change Answer (collapsed) */}
+      {(synthesis.evidenceGaps.length > 0 || synthesis.whatWouldChangeAnswer.length > 0) && (
+        <ExpandableSection
+          icon={FileQuestion}
+          label="Evidence Gaps & Variables"
+          color="text-orange-500 dark:text-orange-400"
+          count={synthesis.evidenceGaps.length + synthesis.whatWouldChangeAnswer.length}
+        >
+          <div className="space-y-5 mt-3">
+            {synthesis.evidenceGaps.length > 0 && (
+              <div>
+                <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-2">Evidence Gaps</div>
+                <ul className="space-y-1.5">
+                  {synthesis.evidenceGaps.map((gap: string, i: number) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <XCircle className="h-3.5 w-3.5 text-orange-400 mt-0.5 shrink-0" />
+                      <span className="text-foreground/80">{gap}</span>
                     </li>
                   ))}
                 </ul>
-              </AccordionContent>
-            </AccordionItem>
-
-            {/* Decision Matrix */}
-            {synthesis.decisionMatrix && synthesis.decisionMatrix.length > 0 && (
-              <AccordionItem value="decision-matrix" className="border-border/50">
-                <AccordionTrigger className="hover:no-underline hover:text-primary transition-colors py-3">
-                  <div className="flex items-center gap-2">
-                    <ArrowRight className="h-4 w-4 text-primary" />
-                    <span className="font-mono text-sm uppercase tracking-wider">Decision Simulator</span>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="pt-2 pb-4">
-                  <div className="rounded-md border border-border/50 overflow-hidden">
-                    <Table>
-                      <TableHeader className="bg-muted/50">
-                        <TableRow className="border-border/50 hover:bg-transparent">
-                          <TableHead className="w-[30%] text-xs font-mono uppercase">If condition...</TableHead>
-                          <TableHead className="w-[35%] text-xs font-mono uppercase">Recommendation</TableHead>
-                          <TableHead className="text-xs font-mono uppercase">Rationale</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {synthesis.decisionMatrix.map((option: DecisionOption, i: number) => (
-                          <TableRow key={i} className="border-border/50 hover:bg-muted/20">
-                            <TableCell className="font-medium text-primary/90 text-sm">
-                              {option.condition}
-                            </TableCell>
-                            <TableCell className="text-sm">
-                              <Badge variant="outline" className="font-normal bg-primary/5 text-primary border-primary/20 whitespace-normal text-left mb-1">
-                                {option.recommendation}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground">
-                              {option.rationale}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
+              </div>
             )}
-
-            {/* Evidence Gaps & Variables */}
-            <AccordionItem value="gaps" className="border-border/50">
-              <AccordionTrigger className="hover:no-underline hover:text-primary transition-colors py-3">
-                <div className="flex items-center gap-2">
-                  <FileQuestion className="h-4 w-4 text-orange-400" />
-                  <span className="font-mono text-sm uppercase tracking-wider">Gaps & Variables</span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pt-2 pb-4 space-y-6">
-                <div>
-                  <h4 className="text-xs font-mono text-muted-foreground uppercase mb-2">Evidence Gaps</h4>
-                  <ul className="space-y-1.5">
-                    {synthesis.evidenceGaps.map((gap: string, i: number) => (
-                      <li key={i} className="text-sm flex items-start gap-2">
-                        <XCircle className="h-4 w-4 text-orange-400/70 mt-0.5 shrink-0" />
-                        <span className="text-foreground/80">{gap}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="text-xs font-mono text-muted-foreground uppercase mb-2">What would change the answer?</h4>
-                  <ul className="space-y-1.5">
-                    {synthesis.whatWouldChangeAnswer.map((factor: string, i: number) => (
-                      <li key={i} className="text-sm flex items-start gap-2">
-                        <ArrowRight className="h-4 w-4 text-primary/70 mt-0.5 shrink-0" />
-                        <span className="text-foreground/80">{factor}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
-          {/* Action Plan */}
-          {synthesis.actionPlan && synthesis.actionPlan.length > 0 && (
-            <div className="mt-6">
-              <h4 className="font-mono text-sm font-medium text-foreground flex items-center gap-2 mb-3">
-                <CheckCircle2 className="h-4 w-4 text-primary" /> Recommended Action Plan
-              </h4>
-              <div className="space-y-2">
-                {synthesis.actionPlan.map((step: string, i: number) => (
-                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border/40 bg-card">
-                    <div className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-mono border border-primary/20">
-                      {i + 1}
-                    </div>
-                    <p className="text-sm text-foreground/90 mt-0.5">{step}</p>
-                  </div>
-                ))}
+            {synthesis.whatWouldChangeAnswer.length > 0 && (
+              <div>
+                <div className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-2">What would change the answer?</div>
+                <ul className="space-y-1.5">
+                  {synthesis.whatWouldChangeAnswer.map((factor: string, i: number) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <ArrowRight className="h-3.5 w-3.5 text-primary/60 mt-0.5 shrink-0" />
+                      <span className="text-foreground/80">{factor}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+        </ExpandableSection>
+      )}
 
-          {/* Follow-up Questions */}
-          {synthesis.followUpQuestions && synthesis.followUpQuestions.length > 0 && (
-            <div className="mt-8 pt-6 border-t border-border/40">
-              <h4 className="font-mono text-xs text-muted-foreground uppercase flex items-center gap-2 mb-4">
-                <MessageSquarePlus className="h-4 w-4" /> Recommended Follow-ups
-              </h4>
-              <div className="flex flex-wrap gap-2">
-                {synthesis.followUpQuestions.map((q: string, i: number) => (
-                  <button
-                    key={i}
-                    onClick={() => onFollowUpClick(q)}
-                    className="text-left text-sm px-3 py-2 rounded-lg bg-secondary/50 hover:bg-primary/10 hover:text-primary hover:border-primary/30 border border-transparent transition-colors text-foreground/80"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          
-        </CardContent>
-      </Card>
+      {/* ── Follow-up Questions ── */}
+      {synthesis.followUpQuestions && synthesis.followUpQuestions.length > 0 && (
+        <div className="pt-2 border-t border-border/50">
+          <div className="flex items-center gap-1.5 mb-3">
+            <MessageSquarePlus className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
+              Ask a follow-up
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {synthesis.followUpQuestions.map((q: string, i: number) => (
+              <button
+                key={i}
+                onClick={() => onFollowUpClick(q)}
+                className="text-left text-xs px-3 py-2 rounded-lg border border-border/60 bg-card text-foreground/80 hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all duration-150"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

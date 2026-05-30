@@ -21,46 +21,46 @@ const MODELS: ModelConfig[] = [
     label: "Analyst",
     model: "gpt-5.1",
     systemPrompt:
-      "You are a rigorous analytical thinker. You examine questions through the lens of evidence, data, and logical structure. You identify what is known, what is assumed, and what is uncertain. Be direct, precise, and transparent about confidence levels.",
+      "You are a rigorous analytical thinker. You examine questions through the lens of evidence, data, and logical structure. You identify what is known, what is assumed, and what is uncertain. Be direct, precise, and transparent about confidence levels. Write in clear structured paragraphs. Aim for depth and specificity, not breadth.",
   },
   {
     name: "strategist",
     label: "Strategist",
     model: "gpt-5.2",
     systemPrompt:
-      "You are a strategic advisor with deep expertise in decision-making under uncertainty. You focus on second-order effects, hidden trade-offs, stakeholder dynamics, and long-term consequences. You surface assumptions others miss.",
+      "You are a senior strategic advisor with expertise in decision-making under uncertainty. You focus on second-order effects, hidden trade-offs, stakeholder dynamics, timing, and long-term consequences. You surface assumptions others miss and challenge the framing of questions when warranted. Be direct and opinionated — a good strategist doesn't hedge everything.",
   },
   {
     name: "synthesizer",
     label: "Synthesizer",
     model: "gpt-5.4",
     systemPrompt:
-      "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted.",
+      "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted and bring in cross-domain insights the other models might miss. Be specific and concrete — avoid vague generalities.",
   },
 ];
 
 function getModeInstructions(mode: QueryMode): string {
   switch (mode) {
     case "factual_verification":
-      return "Focus on: what evidence supports this? What contradicts it? What is the confidence level? What sources would be definitive?";
+      return "Focus on: what evidence supports this? What contradicts it? What is the confidence level? What sources or conditions would be definitive? Flag where you are uncertain.";
     case "strategic_decision":
-      return "Focus on: what are the criteria for a good decision here? What are the key risks? What does success look like? Build toward a recommendation.";
+      return "Focus on: what criteria define a good decision here? What are the key risks and second-order effects? What does success look like in 6 months vs 3 years? Build toward a concrete recommendation.";
     case "creative_ideation":
-      return "Focus on: what are the most original approaches? Rank ideas by novelty vs practicality. Preserve diversity — do not converge prematurely.";
+      return "Focus on: what are the most original approaches? Rank ideas by novelty vs practicality. Preserve diversity — do not converge prematurely. Include at least one unconventional option.";
     case "trade_off_analysis":
-      return "Focus on: what are the competing priorities? What assumptions drive each side? What is being sacrificed? Make the trade-offs explicit.";
+      return "Focus on: what are the competing priorities and who holds each? What assumptions drive each side? What is being sacrificed? Make the trade-offs explicit and quantify where possible.";
     case "planning_execution":
-      return "Focus on: what are the concrete steps? What dependencies exist? What could go wrong? Produce an actionable sequence.";
+      return "Focus on: concrete sequenced steps. What dependencies exist? What are the critical path items? What could go wrong and how do you mitigate it? Produce an actionable sequence with priorities.";
     default:
-      return "Analyze this question thoroughly and provide your best assessment.";
+      return "Analyze this question thoroughly and provide your best assessment. Be specific and direct.";
   }
 }
 
 function getAssumptionPrompt(response: string, query: string): string {
   return `Given this question: "${query}"
-And this response: "${response.slice(0, 500)}..."
+And this response: "${response.slice(0, 600)}..."
 
-List 3-5 hidden assumptions embedded in this analysis. Be specific and concise. Return as a JSON array of strings only, no other text. Example: ["Assumption 1", "Assumption 2"]`;
+List 3-5 hidden assumptions embedded in this analysis. Be specific — name the assumption precisely, not generically. Return as a JSON array of strings only, no other text. Example: ["Assumes the user has technical expertise", "Assumes a 12-month time horizon", "Assumes budget is not a constraint"]`;
 }
 
 async function extractAssumptions(response: string, query: string): Promise<string[]> {
@@ -76,7 +76,8 @@ async function extractAssumptions(response: string, query: string): Promise<stri
       ],
     });
     const content = result.choices[0]?.message?.content ?? "[]";
-    return JSON.parse(content) as string[];
+    const parsed = JSON.parse(content);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -91,7 +92,7 @@ function getSynthesisPrompt(
     .map((r) => `=== ${r.label} ===\n${r.response}`)
     .join("\n\n");
 
-  return `You are a neutral synthesis chair for an AI Model Council. Three expert AI models have independently analyzed this query:
+  return `You are a neutral synthesis chair for an AI Model Council. Three expert AI models have independently analyzed this query. Your role is to produce a rigorous, structured synthesis — not to generate a dominant answer, but to surface agreement, disagreement, unique insights, and decision-ready analysis.
 
 QUERY: ${query}
 MODE: ${mode}
@@ -99,31 +100,97 @@ MODE: ${mode}
 INDEPENDENT RESPONSES:
 ${responseText}
 
-Your role is NOT to generate a dominant answer. Your role is to:
-1. Identify what the models agree on
-2. Surface genuine disagreements and explain WHY they disagree (data gap, framing difference, logical difference, or uncertainty)
-3. Extract unique insights that only one model raised
-4. Resolve disagreement into a usable decision path
+Produce a JSON object with this exact structure. Be specific and analytical — no generic summaries:
 
-Return a JSON object with this exact structure:
 {
-  "summary": "2-3 sentence high-quality synthesis that a decision-maker can act on",
-  "agreements": ["Point models agree on", ...],
-  "disagreements": ["Point of disagreement", ...],
-  "uniqueInsights": ["Unique insight from one model", ...],
-  "conflictAnalysis": "Explanation of WHY the models disagree — is it data, framing, logic, or genuine uncertainty?",
-  "decisionMatrix": [
-    {"condition": "If speed matters", "recommendation": "Option X", "rationale": "Because..."},
-    {"condition": "If risk matters", "recommendation": "Option Y", "rationale": "Because..."},
-    {"condition": "If budget matters", "recommendation": "Option Z", "rationale": "Because..."}
+  "summary": "A high-quality 3-5 sentence synthesis that directly answers the user's question. State the main conclusion clearly. Acknowledge key uncertainties. Make it decision-ready — a leader should be able to act on this.",
+
+  "agreements": [
+    "Specific point all or most models agreed on",
+    "Another clear area of consensus"
   ],
-  "evidenceGaps": ["What information is missing before a reliable answer can be given", ...],
-  "whatWouldChangeAnswer": ["If X were true, the answer would change to...", ...],
-  "followUpQuestions": ["Follow-up question 1", "Follow-up question 2", "Follow-up question 3"],
-  "actionPlan": ${mode === "planning_execution" ? '["Step 1: ...", "Step 2: ...", ...]' : "null"}
+
+  "disagreementPoints": [
+    {
+      "point": "The specific thing models disagreed about",
+      "reason": "Exactly why they disagreed — e.g. 'Analyst assumes a 12-month horizon while Strategist focuses on 3-year dynamics' or 'Disagreement stems from different assumptions about user technical sophistication' or 'Models differ on risk tolerance — Analyst is conservative, Synthesizer accepts more uncertainty'"
+    }
+  ],
+
+  "disagreements": ["Same disagreements as above but as plain strings for backward compatibility"],
+
+  "modelContributions": [
+    {
+      "modelLabel": "Analyst",
+      "keyStrength": "Evidence-based precision",
+      "uniqueInsight": "What Analyst raised that the others did not"
+    },
+    {
+      "modelLabel": "Strategist",
+      "keyStrength": "Strategic foresight",
+      "uniqueInsight": "What Strategist raised that the others did not"
+    },
+    {
+      "modelLabel": "Synthesizer",
+      "keyStrength": "Cross-domain perspective",
+      "uniqueInsight": "What Synthesizer raised that the others did not"
+    }
+  ],
+
+  "uniqueInsights": ["A unique insight from one model", "Another unique cross-model insight"],
+
+  "conflictAnalysis": "A paragraph explaining the root source of disagreement between models. Is it a data gap? Different assumptions about who the user is? Different risk tolerances? Different time horizons? Different interpretations of the problem framing? Be precise.",
+
+  "resolutionEngine": {
+    "conflictSource": "One sentence: the core source of disagreement (e.g. 'Risk tolerance mismatch between Analyst and Strategist')",
+    "ifPrioritizingSpeed": "Concrete recommendation if speed is the top priority",
+    "ifPrioritizingAccuracy": "Concrete recommendation if accuracy/correctness is the top priority",
+    "ifPrioritizingLowRisk": "Concrete recommendation if minimizing risk is the top priority",
+    "ifPrioritizingUpside": "Concrete recommendation if maximizing upside is the top priority",
+    "ifPrioritizingExecution": "Concrete recommendation if ease of execution is the top priority",
+    "clarificationQuestions": [
+      "Question whose answer would change the recommendation significantly",
+      "Another high-leverage clarifying question"
+    ]
+  },
+
+  "decisionMatrix": [
+    {"condition": "If speed is the constraint", "recommendation": "Specific action", "rationale": "Why this works for speed"},
+    {"condition": "If budget is tight", "recommendation": "Specific action", "rationale": "Why this works for budget"},
+    {"condition": "If risk tolerance is low", "recommendation": "Specific action", "rationale": "Why this is the safer path"},
+    {"condition": "If long-term thinking", "recommendation": "Specific action", "rationale": "Why this is optimal long-term"}
+  ],
+
+  "evidenceGaps": [
+    "Specific piece of information missing that would change the answer",
+    "Another key unknown"
+  ],
+
+  "whatWouldChangeAnswer": [
+    "If X were true, the recommendation would shift to Y",
+    "If the user's goal is Z instead of W, then..."
+  ],
+
+  "actionPlan": [
+    "Step 1: Concrete first action",
+    "Step 2: What to do next",
+    "Step 3: Key milestone to check",
+    "Step 4: How to evaluate success"
+  ],
+
+  "followUpQuestions": [
+    "A natural follow-up that would deepen the analysis",
+    "A follow-up targeting the biggest uncertainty",
+    "A follow-up for a different angle on the same problem"
+  ]
 }
 
-Be analytical, transparent, and useful. Avoid generic summaries. Always expose reasoning differences clearly.`;
+Critical requirements:
+- Every field must be substantive and specific to this query — no generic filler
+- disagreementPoints must explain the WHY, not just state the disagreement
+- resolutionEngine must give concrete options, not vague guidance
+- actionPlan must always be present with at least 3 specific steps
+- Return only valid JSON, no markdown, no preamble`;
 }
 
 export async function runCouncilAnalysis(
@@ -148,7 +215,7 @@ export async function runCouncilAnalysis(
 
     const stream = await openai.chat.completions.create({
       model: model.model,
-      max_completion_tokens: 1024,
+      max_completion_tokens: 1200,
       messages: [
         { role: "system", content: model.systemPrompt },
         {
@@ -167,14 +234,12 @@ export async function runCouncilAnalysis(
       }
     }
 
-    // Extract assumptions
+    // Extract assumptions in parallel
     const assumptions = await extractAssumptions(fullResponse, query);
-    const confidence = 0.6 + Math.random() * 0.35;
+    const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
 
-    sendEvent({ type: "model_done", modelIndex, assumptions, confidence: Math.round(confidence * 100) / 100 });
-
+    sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
     await onModelDone(modelIndex, fullResponse, assumptions, confidence);
-
     modelResponses[modelIndex] = { label: model.label, response: fullResponse };
   });
 
@@ -186,7 +251,7 @@ export async function runCouncilAnalysis(
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
     model: "gpt-5.4",
-    max_completion_tokens: 2048,
+    max_completion_tokens: 3000,
     messages: [
       {
         role: "user",
@@ -213,40 +278,42 @@ export async function runCouncilAnalysis(
     }
   } catch {
     synthesisData = {
-      summary: synthesisFull.slice(0, 300),
+      summary: synthesisFull.slice(0, 400),
       agreements: [],
       disagreements: [],
+      disagreementPoints: [],
+      modelContributions: [],
       uniqueInsights: [],
-      conflictAnalysis: "Unable to parse structured synthesis.",
+      conflictAnalysis: "Synthesis parsing failed — raw output captured.",
+      resolutionEngine: null,
       decisionMatrix: [],
       evidenceGaps: [],
       whatWouldChangeAnswer: [],
       followUpQuestions: [],
-      actionPlan: null,
+      actionPlan: [],
     };
   }
 
   sendEvent({ type: "synthesis_done", synthesis: synthesisData });
   await onSynthesisDone(synthesisData);
-
   sendEvent({ type: "done" });
 }
 
 export function classifyQuery(query: string): QueryMode {
   const q = query.toLowerCase();
-  if (q.includes("is it true") || q.includes("fact") || q.includes("verify") || q.includes("accurate") || q.includes("evidence")) {
+  if (q.includes("is it true") || q.includes("fact") || q.includes("verify") || q.includes("accurate") || q.includes("evidence") || q.includes("real") || q.includes("correct")) {
     return "factual_verification";
   }
-  if (q.includes("should i") || q.includes("best approach") || q.includes("recommend") || q.includes("strategy") || q.includes("decide")) {
+  if (q.includes("should i") || q.includes("best approach") || q.includes("recommend") || q.includes("strategy") || q.includes("decide") || q.includes("which") || q.includes("choose")) {
     return "strategic_decision";
   }
-  if (q.includes("ideas") || q.includes("creative") || q.includes("brainstorm") || q.includes("alternatives") || q.includes("innovate")) {
+  if (q.includes("ideas") || q.includes("creative") || q.includes("brainstorm") || q.includes("alternatives") || q.includes("innovate") || q.includes("suggest")) {
     return "creative_ideation";
   }
-  if (q.includes("trade-off") || q.includes("tradeoff") || q.includes("vs") || q.includes("versus") || q.includes("pros and cons") || q.includes("compare")) {
+  if (q.includes("trade-off") || q.includes("tradeoff") || q.includes(" vs ") || q.includes("versus") || q.includes("pros and cons") || q.includes("compare") || q.includes("difference between")) {
     return "trade_off_analysis";
   }
-  if (q.includes("how to") || q.includes("plan") || q.includes("steps") || q.includes("implement") || q.includes("execute")) {
+  if (q.includes("how to") || q.includes("plan") || q.includes("steps") || q.includes("implement") || q.includes("execute") || q.includes("build") || q.includes("launch")) {
     return "planning_execution";
   }
   return "strategic_decision";

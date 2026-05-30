@@ -1,21 +1,26 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle } from "lucide-react";
+import { useLocation } from "wouter";
+import { Shell } from "@/components/layout/Shell";
+import { Button } from "@/components/ui/button";
+import { Hexagon } from "lucide-react";
 
 export default function NotFound() {
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-      <Card className="w-full max-w-md mx-4">
-        <CardContent className="pt-6">
-          <div className="flex mb-4 gap-2">
-            <AlertCircle className="h-8 w-8 text-red-500" />
-            <h1 className="text-2xl font-bold text-gray-900">404 Page Not Found</h1>
-          </div>
+  const [, setLocation] = useLocation();
 
-          <p className="mt-4 text-sm text-gray-600">
-            Did you forget to add the page to the router?
+  return (
+    <Shell>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6">
+        <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-muted border border-border">
+          <Hexagon className="h-8 w-8 text-muted-foreground" />
+        </div>
+        <div>
+          <h1 className="text-5xl font-bold text-foreground mb-2 font-mono">404</h1>
+          <h2 className="text-xl font-semibold text-foreground mb-2">Page not found</h2>
+          <p className="text-muted-foreground text-sm max-w-sm">
+            The page you're looking for doesn't exist or has been moved.
           </p>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+        <Button onClick={() => setLocation("/")}>Go to Dashboard</Button>
+      </div>
+    </Shell>
   );
 }

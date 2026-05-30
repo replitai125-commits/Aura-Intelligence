@@ -1,14 +1,23 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const EXAMPLE_PROMPTS = [
+  "Should we build or buy our core infrastructure?",
+  "What are the trade-offs between React and Vue for a new SaaS product?",
+  "How should we approach entering a market dominated by two incumbents?",
+  "Is microservices architecture right for a 5-person startup?",
+];
 
 interface QueryInputProps {
   onSubmit: (query: string) => void;
   isLoading?: boolean;
+  placeholder?: string;
+  autoFocus?: boolean;
 }
 
-export function QueryInput({ onSubmit, isLoading }: QueryInputProps) {
+export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus }: QueryInputProps) {
   const [query, setQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -26,73 +35,120 @@ export function QueryInput({ onSubmit, isLoading }: QueryInputProps) {
     }
   };
 
-  // Auto-resize textarea
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 220)}px`;
     }
   }, [query]);
 
+  useEffect(() => {
+    if (autoFocus && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [autoFocus]);
+
+  const charCount = query.length;
+
   return (
-    <motion.div 
-      className="relative w-full max-w-3xl mx-auto"
-      animate={{ 
-        scale: isFocused ? 1.01 : 1,
-        y: isFocused ? -2 : 0
-      }}
-      transition={{ duration: 0.2 }}
-    >
-      <div className={`relative rounded-2xl border bg-card/50 backdrop-blur-sm transition-all duration-300 overflow-hidden ${
-        isFocused ? "border-primary/50 shadow-[0_0_30px_rgba(59,130,246,0.15)]" : "border-border/50 hover:border-border"
-      }`}>
-        <textarea
-          ref={textareaRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          onKeyDown={handleKeyDown}
-          placeholder="Present a complex problem to the AI Council..."
-          className="w-full min-h-[80px] bg-transparent px-6 pt-6 pb-16 text-lg outline-none resize-none placeholder:text-muted-foreground/50 text-foreground font-sans"
-          disabled={isLoading}
-        />
-        
-        <div className="absolute bottom-3 left-3 right-3 flex justify-between items-center">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono px-3">
-            <Sparkles className="h-3.5 w-3.5 text-primary/70" />
-            <span>Shift + Enter for new line</span>
+    <div className="space-y-3">
+      <motion.div
+        animate={{ y: isFocused ? -1 : 0 }}
+        transition={{ duration: 0.15 }}
+        className="relative w-full"
+      >
+        <div className={cn(
+          "relative rounded-xl border bg-card transition-all duration-200 overflow-hidden",
+          isFocused
+            ? "border-primary/50 shadow-[0_0_0_3px_hsl(var(--primary)/0.08),0_4px_16px_-4px_hsl(var(--primary)/0.12)]"
+            : "border-border shadow-sm hover:border-border/80 hover:shadow-md"
+        )}>
+          <textarea
+            ref={textareaRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder ?? "Ask the Council a complex question, decision, or problem…"}
+            rows={3}
+            className="w-full bg-transparent px-5 pt-5 pb-14 text-base outline-none resize-none placeholder:text-muted-foreground/50 text-foreground leading-relaxed"
+            disabled={isLoading}
+          />
+
+          <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-4 py-3 border-t border-border/40 bg-muted/20">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="h-3 w-3 text-primary/60" />
+                <span className="hidden sm:inline">3 models · parallel analysis</span>
+                <span className="sm:hidden">3 models</span>
+              </span>
+              {charCount > 0 && (
+                <span className="font-mono">{charCount}</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground hidden md:block">
+                ⏎ Run · Shift+⏎ New line
+              </span>
+              <button
+                onClick={handleSubmit}
+                disabled={!query.trim() || isLoading}
+                className={cn(
+                  "flex items-center justify-center w-9 h-9 rounded-lg transition-all duration-150 font-medium",
+                  query.trim() && !isLoading
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow-md"
+                    : "bg-muted text-muted-foreground cursor-not-allowed"
+                )}
+              >
+                {isLoading
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <ArrowRight className="h-4 w-4" />
+                }
+              </button>
+            </div>
           </div>
-          
-          <Button 
-            onClick={handleSubmit} 
-            disabled={!query.trim() || isLoading}
-            size="icon"
-            className="rounded-xl h-10 w-10 transition-all duration-300 data-[disabled=false]:hover:shadow-[0_0_15px_rgba(59,130,246,0.4)]"
-          >
-            {isLoading ? (
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full"
-              />
-            ) : (
-              <ArrowRight className="h-5 w-5" />
-            )}
-          </Button>
         </div>
-        
+
+        {/* Focus glow */}
         <AnimatePresence>
           {isFocused && (
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 -z-10 bg-gradient-to-r from-primary/5 via-accent/5 to-primary/5 blur-xl pointer-events-none"
+              className="absolute inset-0 -z-10 rounded-xl bg-primary/5 blur-xl pointer-events-none"
             />
           )}
         </AnimatePresence>
-      </div>
-    </motion.div>
+      </motion.div>
+
+      {/* Example prompts */}
+      <AnimatePresence>
+        {!query && isFocused && (
+          <motion.div
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.15 }}
+            className="flex flex-wrap gap-2"
+          >
+            {EXAMPLE_PROMPTS.map((p, i) => (
+              <button
+                key={i}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setQuery(p);
+                }}
+                className="text-xs px-2.5 py-1.5 rounded-md border border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground hover:border-primary/30 hover:bg-primary/5 transition-all truncate max-w-[280px]"
+              >
+                {p}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

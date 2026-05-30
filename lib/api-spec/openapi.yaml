@@ -362,6 +362,65 @@ components:
         - assumptions
         - createdAt
 
+    ResolutionEngine:
+      type: object
+      description: Structured resolution paths when models disagree
+      properties:
+        conflictSource:
+          type: string
+          description: Root cause of disagreement (data gap, framing, risk tolerance, time horizon, etc.)
+        ifPrioritizingSpeed:
+          type: string
+        ifPrioritizingAccuracy:
+          type: string
+        ifPrioritizingLowRisk:
+          type: string
+        ifPrioritizingUpside:
+          type: string
+        ifPrioritizingExecution:
+          type: string
+        clarificationQuestions:
+          type: array
+          items:
+            type: string
+          description: Questions that would resolve the disagreement
+      required:
+        - conflictSource
+        - ifPrioritizingSpeed
+        - ifPrioritizingAccuracy
+        - ifPrioritizingLowRisk
+        - ifPrioritizingUpside
+        - ifPrioritizingExecution
+        - clarificationQuestions
+
+    ModelContribution:
+      type: object
+      description: What a specific model uniquely contributed
+      properties:
+        modelLabel:
+          type: string
+        uniqueInsight:
+          type: string
+        keyStrength:
+          type: string
+      required:
+        - modelLabel
+        - uniqueInsight
+        - keyStrength
+
+    DisagreementPoint:
+      type: object
+      description: A point of disagreement with an explanation of why
+      properties:
+        point:
+          type: string
+        reason:
+          type: string
+          description: Why the models disagree (data gap, framing difference, risk tolerance, time horizon, uncertainty, etc.)
+      required:
+        - point
+        - reason
+
     CouncilSynthesis:
       type: object
       properties:
@@ -379,12 +438,24 @@ components:
           type: array
           items:
             type: string
+        disagreementPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/DisagreementPoint"
         uniqueInsights:
           type: array
           items:
             type: string
+        modelContributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelContribution"
         conflictAnalysis:
           type: string
+        resolutionEngine:
+          oneOf:
+            - $ref: "#/components/schemas/ResolutionEngine"
+            - type: "null"
         decisionMatrix:
           type: array
           items:
@@ -402,7 +473,7 @@ components:
           items:
             type: string
         actionPlan:
-          type: ["array", "null"]
+          type: array
           items:
             type: string
         createdAt:
@@ -420,6 +491,7 @@ components:
         - evidenceGaps
         - whatWouldChangeAnswer
         - followUpQuestions
+        - actionPlan
         - createdAt
 
     DecisionOption:

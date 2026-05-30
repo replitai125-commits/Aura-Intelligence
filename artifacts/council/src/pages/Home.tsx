@@ -2,181 +2,185 @@ import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useGetCouncilStats, useCreateCouncilSession, useListCouncilSessions } from "@workspace/api-client-react";
 import { formatDistanceToNow } from "date-fns";
-import { motion } from "framer-motion";
-import { Hexagon, Activity, LayoutGrid, Clock } from "lucide-react";
+import { motion, type Variants } from "framer-motion";
+import {
+  Hexagon, ArrowRight, CheckCircle2, GitMerge,
+  Zap, BarChart3, Clock, TrendingUp
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const FEATURE_ITEMS = [
+  { icon: GitMerge, label: "Agreement Map", description: "See where models converge" },
+  { icon: Zap, label: "Resolution Engine", description: "Structured paths through disagreement" },
+  { icon: BarChart3, label: "Decision Matrix", description: "Scored options across criteria" },
+  { icon: CheckCircle2, label: "Action Plan", description: "Concrete next steps, always" },
+];
+
+function StatBadge({ value, label, color }: { value: number; label: string; color: string }) {
+  return (
+    <div className="text-center">
+      <div className={cn("text-2xl font-bold font-mono", color)}>{value}</div>
+      <div className="text-xs text-muted-foreground mt-0.5">{label}</div>
+    </div>
+  );
+}
+
+const staggerContainer: Variants = {
+  animate: { transition: { staggerChildren: 0.07 } },
+};
+const staggerItem: Variants = {
+  initial: { opacity: 0, y: 16 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const { data: stats, isLoading: statsLoading } = useGetCouncilStats();
+  const { data: stats } = useGetCouncilStats();
   const { data: sessions, isLoading: sessionsLoading } = useListCouncilSessions();
   const createSession = useCreateCouncilSession();
 
   const handleQuerySubmit = (query: string) => {
     createSession.mutate(
       { data: { query } },
-      {
-        onSuccess: (newSession) => {
-          setLocation(`/session/${newSession.id}`);
-        },
-      }
+      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
     );
   };
 
-  const recentSessions = sessions?.slice(0, 5) || [];
+  const recentSessions = sessions?.slice(0, 6) ?? [];
 
   return (
     <Shell>
-      <div className="flex flex-col items-center justify-center min-h-[70vh] py-12 space-y-16">
-        {/* Hero Section */}
-        <div className="text-center space-y-6 w-full max-w-4xl mx-auto">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center justify-center p-3 rounded-2xl bg-primary/10 border border-primary/20 mb-4 shadow-[0_0_30px_rgba(59,130,246,0.15)]"
-          >
-            <Hexagon className="h-10 w-10 text-primary" />
-          </motion.div>
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-4xl md:text-6xl font-bold tracking-tight text-foreground"
-          >
-            Intelligence <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-accent">Synthesized.</span>
-          </motion.h1>
-          
-          <motion.p 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto"
-          >
-            Deploy three expert AI models simultaneously. Evaluate trade-offs, uncover blind spots, and reach high-stakes decisions faster.
-          </motion.p>
-        </div>
+      <div className="space-y-16 pb-16">
 
-        {/* Input Section */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-          className="w-full max-w-3xl"
+        {/* Hero */}
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="flex flex-col items-center text-center pt-10 pb-4 space-y-8"
         >
-          <QueryInput onSubmit={handleQuerySubmit} isLoading={createSession.isPending} />
+          <motion.div variants={staggerItem}>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/30 bg-primary/5 text-xs font-medium text-primary mb-6">
+              <Hexagon className="h-3.5 w-3.5" />
+              Multi-Model Intelligence Council
+            </div>
+            <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground leading-[1.1] text-balance">
+              Intelligence{" "}
+              <span className="gradient-text">Synthesized.</span>
+            </h1>
+            <p className="mt-5 text-base md:text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
+              Three frontier AI models analyze your question in parallel. Council surfaces what they agree on, why they disagree, and gives you a decision-ready synthesis.
+            </p>
+          </motion.div>
+
+          {/* Stats row */}
+          {(stats?.totalSessions ?? 0) > 0 && (
+            <motion.div variants={staggerItem} className="flex items-center gap-8 py-3 px-6 rounded-xl border border-border/60 bg-card">
+              <StatBadge value={stats?.totalSessions ?? 0} label="Total sessions" color="text-foreground" />
+              <div className="w-px h-8 bg-border" />
+              <StatBadge value={stats?.completedSessions ?? 0} label="Completed" color="text-success" />
+              <div className="w-px h-8 bg-border" />
+              <StatBadge
+                value={Object.keys(stats?.sessionsByMode ?? {}).length}
+                label="Query modes"
+                color="text-primary"
+              />
+            </motion.div>
+          )}
+
+          {/* Query input */}
+          <motion.div variants={staggerItem} className="w-full max-w-2xl">
+            <QueryInput
+              onSubmit={handleQuerySubmit}
+              isLoading={createSession.isPending}
+              autoFocus
+            />
+          </motion.div>
         </motion.div>
 
-        {/* Info Grid */}
-        <motion.div 
+        {/* Feature chips */}
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.5 }}
-          className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-6"
+          transition={{ duration: 0.6, delay: 0.4 }}
+          className="flex flex-wrap justify-center gap-3"
         >
-          {/* Stats Card */}
-          <Card className="bg-card/50 backdrop-blur border-border/50 col-span-1">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-mono flex items-center gap-2 text-muted-foreground uppercase tracking-wider">
-                <Activity className="h-4 w-4 text-primary" /> System Status
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {statsLoading ? (
-                <div className="animate-pulse space-y-2">
-                  <div className="h-8 bg-muted rounded w-1/2" />
-                  <div className="h-4 bg-muted rounded w-3/4" />
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div>
-                    <div className="text-3xl font-bold text-foreground">
-                      {stats?.totalSessions || 0}
-                    </div>
-                    <div className="text-xs text-muted-foreground font-mono mt-1">Total Evaluations</div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/40">
-                    <div className="text-center p-2 rounded bg-muted/30 border border-border/50">
-                      <div className="text-lg font-semibold text-emerald-400">
-                        {stats?.completedSessions || 0}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground font-mono uppercase">Completed</div>
-                    </div>
-                    <div className="text-center p-2 rounded bg-muted/30 border border-border/50">
-                      <div className="text-lg font-semibold text-primary">
-                        {(stats?.totalSessions || 0) - (stats?.completedSessions || 0)}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground font-mono uppercase">Processing</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Recent Sessions Card */}
-          <Card className="bg-card/50 backdrop-blur border-border/50 col-span-1 md:col-span-2">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-sm font-mono flex items-center gap-2 text-muted-foreground uppercase tracking-wider">
-                <Clock className="h-4 w-4 text-accent" /> Recent Councils
-              </CardTitle>
-              {recentSessions.length > 0 && (
-                <button 
-                  onClick={() => setLocation('/history')}
-                  className="text-xs text-primary hover:underline font-mono"
-                >
-                  View All
-                </button>
-              )}
-            </CardHeader>
-            <CardContent>
-              {sessionsLoading ? (
-                <div className="space-y-3">
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="h-12 bg-muted/50 rounded-lg animate-pulse" />
-                  ))}
-                </div>
-              ) : recentSessions.length > 0 ? (
-                <div className="space-y-2">
-                  {recentSessions.map((session) => (
-                    <div 
-                      key={session.id}
-                      onClick={() => setLocation(`/session/${session.id}`)}
-                      className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-border/40 bg-background/50 hover:bg-muted/30 hover:border-primary/30 cursor-pointer transition-all"
-                    >
-                      <div className="flex-1 truncate">
-                        <div className="text-sm font-medium text-foreground/90 truncate group-hover:text-primary transition-colors">
-                          {session.query}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-                          <span className="font-mono">{formatDistanceToNow(new Date(session.createdAt), { addSuffix: true })}</span>
-                          <span>•</span>
-                          <span className={
-                            session.status === 'complete' ? 'text-emerald-400' :
-                            session.status === 'processing' ? 'text-blue-400' :
-                            session.status === 'error' ? 'text-red-400' : 'text-muted-foreground'
-                          }>
-                            {session.status}
-                          </span>
-                        </div>
-                      </div>
-                      <ModeBadge mode={session.mode} className="shrink-0" />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-32 text-center text-muted-foreground">
-                  <LayoutGrid className="h-8 w-8 mb-2 opacity-20" />
-                  <p className="text-sm">No recent sessions.</p>
-                  <p className="text-xs">Start a query above to begin.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {FEATURE_ITEMS.map(({ icon: Icon, label, description }) => (
+            <div
+              key={label}
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg border border-border/60 bg-card text-sm"
+            >
+              <div className="flex items-center justify-center w-7 h-7 rounded-md bg-primary/10">
+                <Icon className="h-3.5 w-3.5 text-primary" />
+              </div>
+              <div>
+                <div className="font-medium text-foreground text-xs">{label}</div>
+                <div className="text-muted-foreground text-[11px]">{description}</div>
+              </div>
+            </div>
+          ))}
         </motion.div>
+
+        {/* Recent Sessions */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.5 }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-muted-foreground" />
+              <h2 className="text-sm font-semibold text-foreground">Recent Sessions</h2>
+            </div>
+            {recentSessions.length > 0 && (
+              <button
+                onClick={() => setLocation("/history")}
+                className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+              >
+                View all <ArrowRight className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          {sessionsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-20 rounded-xl border border-border bg-card animate-pulse" />
+              ))}
+            </div>
+          ) : recentSessions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center rounded-xl border border-border border-dashed bg-muted/20">
+              <TrendingUp className="h-10 w-10 text-muted-foreground/30 mb-3" />
+              <p className="text-sm font-medium text-foreground">No sessions yet</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Submit a question above to run your first multi-model analysis.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {recentSessions.map((session) => (
+                <button
+                  key={session.id}
+                  onClick={() => setLocation(`/session/${session.id}`)}
+                  className="group text-left p-4 rounded-xl border border-border bg-card hover:border-primary/30 hover:bg-primary/5 transition-all duration-150 space-y-3"
+                >
+                  <div className="text-sm font-medium text-foreground line-clamp-2 group-hover:text-primary transition-colors leading-snug">
+                    {session.query}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <ModeBadge mode={session.mode} />
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      {formatDistanceToNow(new Date(session.createdAt), { addSuffix: true })}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </motion.div>
+
       </div>
     </Shell>
   );
