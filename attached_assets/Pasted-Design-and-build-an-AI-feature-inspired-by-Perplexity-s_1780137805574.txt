@@ -1,0 +1,64 @@
+Design and build an AI feature inspired by Perplexity’s Model Council, where one user query is evaluated by 3 different frontier models in parallel and then synthesized into one high-quality answer. The system must preserve each model’s independent reasoning, compare responses side by side, and explicitly highlight agreement, disagreement, and unique insights. The synthesizer should act as a neutral chair, not as a dominant answer generator.
+
+Now add a unique layer called Adaptive Problem Solver:
+
+Classify the query into one of these modes:
+
+factual verification,
+
+strategic decision,
+
+creative ideation,
+
+trade-off analysis,
+
+planning and execution.
+
+Based on the mode, change how synthesis works:
+
+factual verification → emphasize evidence overlap, contradictions, and source confidence;
+
+strategic decision → build a criteria-based recommendation;
+
+creative ideation → preserve diversity and rank originality vs practicality;
+
+trade-off analysis → expose hidden assumptions and competing priorities;
+
+planning and execution → turn the final answer into stepwise actions.
+
+The system should also include:
+
+Assumption Extractor — list hidden assumptions each model makes.
+
+Conflict Resolver — explain whether disagreement is due to data, logic, framing, or uncertainty.
+
+Decision Simulator — show “if speed matters, choose X; if risk matters, choose Y; if budget matters, choose Z.”
+
+Evidence Gap Detector — identify what information is missing before a reliable answer can be given.
+
+UI requirements:
+
+Side-by-side model cards.
+
+Synthesized summary at the top.
+
+Expandable disagreement section.
+
+Decision matrix table.
+
+“What would change the answer?” section.
+
+Optional follow-up question generator.
+
+Tone:
+
+Analytical, transparent, and useful.
+
+Avoid generic summaries.
+
+Always expose reasoning differences clearly.
+
+Optimize for high-stakes problem solving, not just answer aggregation.
+
+What makes it unique
+The main difference is this: normal Model Council compares answers, but your version should resolve disagreement into a usable decision path. Perplexity positions Model Council for accuracy, perspective, verification, and complex decisions, so the unique opportunity is to push beyond “compare models” into “help the user act under uncertainty.”

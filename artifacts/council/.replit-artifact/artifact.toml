@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI Council"
+version = "1.0.0"
+id = "artifacts/council"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24178
+
+[services.development]
+run = "pnpm --filter @workspace/council run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/council", "run", "build" ]
+publicDir = "artifacts/council/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24178"
+BASE_PATH = "/"
