@@ -71,7 +71,7 @@ export default function Home() {
               <span className="gradient-text">Synthesized.</span>
             </h1>
             <p className="mt-5 text-base md:text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
-              Three frontier AI models analyze your question in parallel. Council surfaces what they agree on, why they disagree, and gives you a decision-ready synthesis.
+              Stop going in circles. Get 3 AI perspectives to stress-test your decision — where they agree, where they clash, and what to do next.
             </p>
           </motion.div>
 

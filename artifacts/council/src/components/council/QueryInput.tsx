@@ -4,10 +4,10 @@ import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const EXAMPLE_PROMPTS = [
-  "Should we build or buy our core infrastructure?",
-  "What are the trade-offs between React and Vue for a new SaaS product?",
-  "How should we approach entering a market dominated by two incumbents?",
-  "Is microservices architecture right for a 5-person startup?",
+  "Should I quit my job and go all-in on my startup idea?",
+  "I have two job offers — how do I decide which one to take?",
+  "Is my business idea actually good, or am I fooling myself?",
+  "Should I move to a new city for better opportunities?",
 ];
 
 interface QueryInputProps {
