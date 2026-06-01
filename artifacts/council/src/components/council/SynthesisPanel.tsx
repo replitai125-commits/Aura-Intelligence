@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2, XCircle, AlertTriangle, Lightbulb,
   ArrowRight, FileQuestion, MessageSquarePlus, Activity,
-  Target, Brain, Zap, Scale, ChevronDown, ChevronUp,
+  Target, Brain, Zap, Scale, ChevronDown,
   TrendingUp, Crosshair
 } from "lucide-react";
 import type {
@@ -34,39 +34,69 @@ function SectionLabel({ icon: Icon, label, sublabel, color = "text-muted-foregro
 }
 
 function ExpandableSection({
-  label, icon, color, count, defaultOpen = false, children,
+  label, icon, color, count, sublabel, defaultOpen = false, children,
+  storageKey, wrapperClassName, headerClassName,
 }: {
   label: string; icon: React.ElementType; color?: string;
-  count?: number; defaultOpen?: boolean; children: React.ReactNode;
+  count?: number; sublabel?: string; defaultOpen?: boolean;
+  children: React.ReactNode; storageKey?: string;
+  wrapperClassName?: string; headerClassName?: string;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState<boolean>(() => {
+    if (storageKey) {
+      const saved = localStorage.getItem(storageKey);
+      if (saved !== null) return saved === "true";
+    }
+    return defaultOpen;
+  });
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (storageKey) localStorage.setItem(storageKey, String(next));
+  };
+
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div className={cn("rounded-xl border border-border bg-card overflow-hidden", wrapperClassName)}>
       <button
-        className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors"
-        onClick={() => setOpen(!open)}
+        className={cn("w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors", headerClassName)}
+        onClick={toggle}
       >
         <div className="flex items-center gap-2.5">
-          {(() => { const Icon = icon; return <Icon className={cn("h-4 w-4", color ?? "text-muted-foreground")} />; })()}
-          <span className="text-sm font-medium text-foreground">{label}</span>
-          {count != null && (
+          {(() => { const Icon = icon; return <Icon className={cn("h-4 w-4 shrink-0", color ?? "text-muted-foreground")} />; })()}
+          <div className="text-left">
+            <span className="text-sm font-medium text-foreground">{label}</span>
+            {sublabel && (
+              <div className="text-xs text-muted-foreground">{sublabel}</div>
+            )}
+          </div>
+          {count != null && !sublabel && (
             <span className="text-xs text-muted-foreground font-mono">({count})</span>
           )}
         </div>
-        {open
-          ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
-          : <ChevronDown className="h-4 w-4 text-muted-foreground" />
-        }
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 text-muted-foreground transition-transform duration-200 shrink-0",
+            open && "rotate-180"
+          )}
+        />
       </button>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="px-5 pb-5 pt-1 border-t border-border/60"
-        >
-          {children}
-        </motion.div>
-      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="content"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="px-5 pb-5 pt-1 border-t border-border/60">
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -111,7 +141,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
       className="space-y-4"
     >
 
-      {/* ── A. Council Summary (hero) ── */}
+      {/* ── A. Council Summary (hero) — always expanded ── */}
       <div className="relative rounded-xl border border-primary/30 bg-card overflow-hidden shadow-sm">
         <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-primary via-accent to-emerald-500" />
         <div className="px-6 py-5">
@@ -130,16 +160,21 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       </div>
 
-      {/* ── B. Agreement Map + C. Disagreement Map ── */}
+      {/* ── B. Agreement Map + C. Conflict Analysis — collapsed by default ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Agreement signals */}
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-500/5 p-5 space-y-3">
-          <SectionLabel icon={CheckCircle2} label="Agreement Signals" color="text-emerald-600 dark:text-emerald-400"
-            sublabel={`${synthesis.agreements.length} consensus points`} />
+        <ExpandableSection
+          icon={CheckCircle2}
+          label="Agreement Map"
+          color="text-emerald-600 dark:text-emerald-400"
+          sublabel={`${synthesis.agreements.length} consensus point${synthesis.agreements.length !== 1 ? "s" : ""}`}
+          defaultOpen={false}
+          storageKey="council-section-agreement"
+          wrapperClassName="border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-500/5"
+        >
           {synthesis.agreements.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic">No clear consensus detected.</p>
+            <p className="text-xs text-muted-foreground italic mt-3">No clear consensus detected.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2 mt-3">
               {synthesis.agreements.map((item: string, i: number) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-foreground/85">
                   <span className="text-emerald-500 dark:text-emerald-400 mt-1 shrink-0">✓</span>
@@ -148,16 +183,21 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
               ))}
             </ul>
           )}
-        </div>
+        </ExpandableSection>
 
-        {/* Conflict analysis */}
-        <div className="rounded-xl border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5 p-5 space-y-3">
-          <SectionLabel icon={AlertTriangle} label="Conflict Analysis" color="text-amber-600 dark:text-amber-400"
-            sublabel={`${disagreements.length} disagreement${disagreements.length !== 1 ? "s" : ""}`} />
+        <ExpandableSection
+          icon={AlertTriangle}
+          label="Conflict Analysis"
+          color="text-amber-600 dark:text-amber-400"
+          sublabel={`${disagreements.length} disagreement${disagreements.length !== 1 ? "s" : ""}`}
+          defaultOpen={false}
+          storageKey="council-section-conflict"
+          wrapperClassName="border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5"
+        >
           {disagreements.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic">Models are largely aligned.</p>
+            <p className="text-xs text-muted-foreground italic mt-3">Models are largely aligned.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-3 mt-3">
               {disagreements.map((d, i) => (
                 <li key={i} className="space-y-1">
                   <p className="text-sm font-medium text-foreground/90">{d.point}</p>
@@ -170,7 +210,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
               ))}
             </ul>
           )}
-        </div>
+        </ExpandableSection>
       </div>
 
       {/* ── D. Unique Model Contributions ── */}
@@ -199,13 +239,14 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* ── E. Assumption Check ── */}
+      {/* ── E. Unique Insights ── */}
       {synthesis.uniqueInsights && synthesis.uniqueInsights.length > 0 && (
         <ExpandableSection
           icon={Lightbulb}
           label="Unique Insights"
           color="text-violet-500 dark:text-violet-400"
           count={synthesis.uniqueInsights.length}
+          storageKey="council-section-unique-insights"
         >
           <ul className="space-y-2 mt-3">
             {synthesis.uniqueInsights.map((insight: string, i: number) => (
@@ -267,14 +308,15 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* ── G. Decision Matrix ── */}
+      {/* ── G. Decision Matrix — collapsed by default ── */}
       {synthesis.decisionMatrix && synthesis.decisionMatrix.length > 0 && (
         <ExpandableSection
           icon={ArrowRight}
           label="Decision Matrix"
           color="text-primary"
           count={synthesis.decisionMatrix.length}
-          defaultOpen
+          defaultOpen={false}
+          storageKey="council-section-decision-matrix"
         >
           <div className="mt-3 space-y-2">
             {synthesis.decisionMatrix.map((option: DecisionOption, i: number) => (
@@ -292,7 +334,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── H. Action Plan ── */}
+      {/* ── H. Action Plan — always expanded ── */}
       {synthesis.actionPlan && synthesis.actionPlan.length > 0 && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 space-y-4">
           <SectionLabel icon={CheckCircle2} label="Recommended Action Plan" color="text-primary"
@@ -310,13 +352,15 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* Evidence Gaps + What Would Change Answer (collapsed) */}
+      {/* ── Evidence Gaps & Variables — collapsed by default ── */}
       {(synthesis.evidenceGaps.length > 0 || synthesis.whatWouldChangeAnswer.length > 0) && (
         <ExpandableSection
           icon={FileQuestion}
           label="Evidence Gaps & Variables"
           color="text-orange-500 dark:text-orange-400"
           count={synthesis.evidenceGaps.length + synthesis.whatWouldChangeAnswer.length}
+          defaultOpen={false}
+          storageKey="council-section-evidence-gaps"
         >
           <div className="space-y-5 mt-3">
             {synthesis.evidenceGaps.length > 0 && (
