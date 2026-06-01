@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import { Brain, CheckCircle2, Loader2, Target, Zap, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -138,16 +139,33 @@ export function ModelCard({ label, content, assumptions = [], confidence, status
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-                {displayContent}
+              <div className="text-sm leading-relaxed text-foreground/90 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+                <ReactMarkdown
+                  components={{
+                    h1: ({ children }) => <h1 className="text-base font-bold text-foreground mt-3 mb-1.5">{children}</h1>,
+                    h2: ({ children }) => <h2 className="text-sm font-bold text-foreground mt-3 mb-1.5">{children}</h2>,
+                    h3: ({ children }) => <h3 className="text-sm font-semibold text-foreground mt-2 mb-1">{children}</h3>,
+                    p: ({ children }) => <p className="mb-2 leading-relaxed">{children}</p>,
+                    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+                    em: ({ children }) => <em className="italic">{children}</em>,
+                    ul: ({ children }) => <ul className="list-disc list-outside ml-4 space-y-1 mb-2">{children}</ul>,
+                    ol: ({ children }) => <ol className="list-decimal list-outside ml-4 space-y-1 mb-2">{children}</ol>,
+                    li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                    code: ({ children }) => <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono text-foreground/80">{children}</code>,
+                    blockquote: ({ children }) => <blockquote className="border-l-2 border-border pl-3 text-muted-foreground italic my-2">{children}</blockquote>,
+                    hr: () => <hr className="border-border/60 my-3" />,
+                  }}
+                >
+                  {displayContent}
+                </ReactMarkdown>
                 {status === "streaming" && (
                   <motion.span
                     animate={{ opacity: [0, 1, 0] }}
                     transition={{ repeat: Infinity, duration: 0.7 }}
-                    className={cn("inline-block ml-1 w-0.5 h-4 align-middle rounded-full", meta.accentClass)}
+                    className={cn("inline-block ml-0.5 w-0.5 h-4 align-middle rounded-full", meta.accentClass)}
                   />
                 )}
-              </p>
+              </div>
               {isLong && status === "complete" && (
                 <button
                   onClick={() => setShowFull(!showFull)}
