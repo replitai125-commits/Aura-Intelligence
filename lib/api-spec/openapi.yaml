@@ -134,6 +134,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /council/sessions/{id}/followup:
+    post:
+      operationId: councilFollowUp
+      tags: [council]
+      summary: Ask a follow-up question to the Synthesizer (streams SSE)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpInput"
+      responses:
+        "200":
+          description: SSE stream of Synthesizer follow-up response
+          content:
+            text/event-stream: {}
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /council/stats:
     get:
       operationId: getCouncilStats
@@ -562,6 +591,32 @@ components:
         - sessionsByMode
         - completedSessions
         - recentSessions
+
+    FollowUpMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+
+    FollowUpInput:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/FollowUpMessage"
+      required:
+        - question
+        - history
 
     OpenaiConversation:
       type: object

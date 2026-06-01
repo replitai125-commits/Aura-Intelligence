@@ -131,6 +131,25 @@ export const AnalyzeQueryBody = zod.object({
 
 
 /**
+ * @summary Ask a follow-up question to the Synthesizer (streams SSE)
+ */
+export const CouncilFollowUpParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+
+
+export const CouncilFollowUpBody = zod.object({
+  "question": zod.string().min(1),
+  "history": zod.array(zod.object({
+  "role": zod.enum(['user', 'assistant']),
+  "content": zod.string()
+}))
+})
+
+
+/**
  * @summary Get aggregate stats across all council sessions
  */
 export const GetCouncilStatsResponse = zod.object({

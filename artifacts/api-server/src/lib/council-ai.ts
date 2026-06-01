@@ -299,6 +299,79 @@ export async function runCouncilAnalysis(
   sendEvent({ type: "done" });
 }
 
+/* ── Follow-up conversation ── */
+
+export interface FollowUpMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function buildFollowUpSystemPrompt(
+  originalQuery: string,
+  modelResponses: Array<{ modelLabel: string; response: string }>,
+  synthesis: Record<string, unknown> | null
+): string {
+  const responseSummaries = modelResponses
+    .map((r) => `## ${r.modelLabel}\n${r.response.slice(0, 900)}`)
+    .join("\n\n---\n\n");
+
+  let synthesisContext = "";
+  if (synthesis) {
+    const summary = (synthesis.summary as string) ?? "";
+    const actionPlan = (synthesis.actionPlan as string[] | null) ?? [];
+    const agreements = (synthesis.agreements as string[]) ?? [];
+    const disagreements = (synthesis.disagreements as string[]) ?? [];
+    synthesisContext = [
+      "\n\n## Council Synthesis",
+      `**Summary:** ${summary}`,
+      agreements.length ? `**Key agreements:** ${agreements.slice(0, 3).join("; ")}` : "",
+      disagreements.length ? `**Key disagreements:** ${disagreements.slice(0, 3).join("; ")}` : "",
+      actionPlan.length ? `**Action plan:** ${actionPlan.slice(0, 5).join(" → ")}` : "",
+    ].filter(Boolean).join("\n\n");
+  }
+
+  return `You are the Council Synthesizer, continuing a follow-up conversation based on a completed AI Council analysis.
+
+**Original question:** "${originalQuery}"
+
+**Individual model analyses:**
+${responseSummaries}${synthesisContext}
+
+You are answering follow-up questions. Build directly on the council analysis — do not repeat it. Be specific, concrete, and actionable. Use markdown for structure when helpful.`;
+}
+
+export async function runFollowUp(
+  originalQuery: string,
+  modelResponses: Array<{ modelLabel: string; response: string }>,
+  synthesis: Record<string, unknown> | null,
+  question: string,
+  history: FollowUpMessage[],
+  res: Response
+): Promise<void> {
+  const systemPrompt = buildFollowUpSystemPrompt(originalQuery, modelResponses, synthesis);
+
+  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: systemPrompt },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
+    { role: "user", content: question },
+  ];
+
+  const stream = await openai.chat.completions.create({
+    model: "gpt-5.4",
+    stream: true,
+    messages,
+  });
+
+  for await (const chunk of stream) {
+    const content = chunk.choices[0]?.delta?.content;
+    if (content) {
+      res.write(`data: ${JSON.stringify({ type: "chunk", content })}\n\n`);
+    }
+  }
+
+  res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+}
+
 export function classifyQuery(query: string): QueryMode {
   const q = query.toLowerCase();
   if (q.includes("is it true") || q.includes("fact") || q.includes("verify") || q.includes("accurate") || q.includes("evidence") || q.includes("real") || q.includes("correct")) {

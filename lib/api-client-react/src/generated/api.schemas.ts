@@ -159,6 +159,25 @@ export interface CouncilStats {
   recentSessions: CouncilSession[];
 }
 
+export type FollowUpMessageRole = typeof FollowUpMessageRole[keyof typeof FollowUpMessageRole];
+
+
+export const FollowUpMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface FollowUpMessage {
+  role: FollowUpMessageRole;
+  content: string;
+}
+
+export interface FollowUpInput {
+  /** @minLength 1 */
+  question: string;
+  history: FollowUpMessage[];
+}
+
 export interface OpenaiConversation {
   id: number;
   title: string;

@@ -25,6 +25,7 @@ import type {
   CouncilSessionDetail,
   CouncilSessionInput,
   CouncilStats,
+  FollowUpInput,
   HealthStatus,
   OpenaiConversation,
   OpenaiConversationInput,
@@ -490,6 +491,78 @@ export const useAnalyzeQuery = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getAnalyzeQueryMutationOptions(options));
+    }
+
+export const getCouncilFollowUpUrl = (id: number,) => {
+
+
+
+
+  return `/api/council/sessions/${id}/followup`
+}
+
+/**
+ * @summary Ask a follow-up question to the Synthesizer (streams SSE)
+ */
+export const councilFollowUp = async (id: number,
+    followUpInput: FollowUpInput, options?: RequestInit): Promise<unknown> => {
+
+  return customFetch<unknown>(getCouncilFollowUpUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      followUpInput,)
+  }
+);}
+
+
+
+
+export const getCouncilFollowUpMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof councilFollowUp>>, TError,{id: number;data: BodyType<FollowUpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof councilFollowUp>>, TError,{id: number;data: BodyType<FollowUpInput>}, TContext> => {
+
+const mutationKey = ['councilFollowUp'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof councilFollowUp>>, {id: number;data: BodyType<FollowUpInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  councilFollowUp(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CouncilFollowUpMutationResult = NonNullable<Awaited<ReturnType<typeof councilFollowUp>>>
+    export type CouncilFollowUpMutationBody = BodyType<FollowUpInput>
+    export type CouncilFollowUpMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Ask a follow-up question to the Synthesizer (streams SSE)
+ */
+export const useCouncilFollowUp = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof councilFollowUp>>, TError,{id: number;data: BodyType<FollowUpInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof councilFollowUp>>,
+        TError,
+        {id: number;data: BodyType<FollowUpInput>},
+        TContext
+      > => {
+      return useMutation(getCouncilFollowUpMutationOptions(options));
     }
 
 export const getGetCouncilStatsUrl = () => {

@@ -7,8 +7,10 @@ import {
   AnalyzeQueryParams,
   AnalyzeQueryBody,
   CreateCouncilSessionBody,
+  CouncilFollowUpParams,
+  CouncilFollowUpBody,
 } from "@workspace/api-zod";
-import { runCouncilAnalysis, classifyQuery, type QueryMode } from "../../lib/council-ai";
+import { runCouncilAnalysis, runFollowUp, classifyQuery, type QueryMode, type FollowUpMessage } from "../../lib/council-ai";
 import { MODELS_META } from "../../lib/council-models-meta";
 
 const router: IRouter = Router();
@@ -197,6 +199,61 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
       .set({ status: "error", updatedAt: new Date() })
       .where(eq(councilSessionsTable.id, session.id));
     res.write(`data: ${JSON.stringify({ type: "error", message: "Analysis failed" })}\n\n`);
+  }
+
+  res.end();
+});
+
+router.post("/council/sessions/:id/followup", async (req, res): Promise<void> => {
+  const params = CouncilFollowUpParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = CouncilFollowUpBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [session] = await db
+    .select()
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id));
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const modelResponses = await db
+    .select()
+    .from(modelResponsesTable)
+    .where(eq(modelResponsesTable.sessionId, session.id))
+    .orderBy(modelResponsesTable.id);
+
+  const [synthesis] = await db
+    .select()
+    .from(councilSynthesesTable)
+    .where(eq(councilSynthesesTable.sessionId, session.id));
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  try {
+    await runFollowUp(
+      session.query,
+      modelResponses,
+      synthesis as Record<string, unknown> ?? null,
+      parsed.data.question,
+      parsed.data.history as FollowUpMessage[],
+      res
+    );
+  } catch (err) {
+    req.log.error({ err }, "Follow-up failed");
+    res.write(`data: ${JSON.stringify({ type: "error", message: "Follow-up failed. Please try again." })}\n\n`);
   }
 
   res.end();

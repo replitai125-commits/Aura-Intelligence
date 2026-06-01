@@ -1,9 +1,10 @@
+import { useState, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { ModeBadge } from "@/components/council/ModeBadge";
 import { ModelCard } from "@/components/council/ModelCard";
 import { SynthesisPanel } from "@/components/council/SynthesisPanel";
-import { QueryInput } from "@/components/council/QueryInput";
+import { FollowUpThread } from "@/components/council/FollowUpThread";
 import { useCouncilStream } from "@/hooks/use-council-stream";
 import {
   useGetCouncilSession,
@@ -12,7 +13,7 @@ import {
 } from "@workspace/api-client-react";
 import {
   Loader2, AlertCircle, ArrowRight, CheckCircle2,
-  Brain, Cpu
+  Brain, Cpu, MessageSquarePlus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -62,11 +63,17 @@ export default function Session() {
   });
 
   const createSession = useCreateCouncilSession();
+  const [prefillQuestion, setPrefillQuestion] = useState("");
+  const onPrefillConsumed = useCallback(() => setPrefillQuestion(""), []);
 
   const needsStream = session && session.status !== "complete" && session.status !== "error";
   const streamState = useCouncilStream(needsStream ? sessionId : null, session?.query);
 
-  const handleFollowUp = (query: string) => {
+  // Chip clicks fill the follow-up input (don't create a new session)
+  const handleChipClick = (question: string) => setPrefillQuestion(question);
+
+  // "Re-run full Council" creates a new session
+  const handleRerunCouncil = (query: string) => {
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }
@@ -229,7 +236,7 @@ export default function Session() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
             >
-              <SynthesisPanel synthesis={synthesis} onFollowUpClick={handleFollowUp} />
+              <SynthesisPanel synthesis={synthesis} onFollowUpClick={handleChipClick} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -276,19 +283,23 @@ export default function Session() {
           </div>
         )}
 
-        {/* ── Follow-up input ── */}
-        {synthesis && (
+        {/* ── Follow-up conversation thread ── */}
+        {synthesis && session.status === "complete" && sessionId && session.modelResponses && (
           <div className="pt-4 border-t border-border/50">
-            <div className="flex items-center gap-2 mb-3">
-              <Brain className="h-4 w-4 text-muted-foreground" />
+            <div className="flex items-center gap-2 mb-4">
+              <MessageSquarePlus className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                Ask a follow-up
+                Follow-up conversation
               </span>
             </div>
-            <QueryInput
-              onSubmit={handleFollowUp}
-              isLoading={createSession.isPending}
-              placeholder="Ask a follow-up question based on this analysis…"
+            <FollowUpThread
+              sessionId={sessionId}
+              originalQuery={session.query}
+              synthesis={synthesis}
+              modelResponses={session.modelResponses}
+              prefillQuestion={prefillQuestion}
+              onPrefillConsumed={onPrefillConsumed}
+              onRerunCouncil={handleRerunCouncil}
             />
           </div>
         )}
