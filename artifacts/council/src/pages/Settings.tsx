@@ -75,9 +75,9 @@ function ThemeOption({ value, current, icon: Icon, label, onSelect }: ThemeOptio
 }
 
 const MODEL_ROLES = [
-  { label: "Analyst", model: "gpt-4o", description: "Evidence-based, logical, precise. Examines data and structure." },
-  { label: "Strategist", model: "gpt-4.1", description: "Second-order thinking, trade-offs, long-term consequences." },
-  { label: "Synthesizer", model: "gpt-5.4", description: "Cross-domain insights, novel framings, creative alternatives." },
+  { label: "Analyst", model: "gpt-4.1", provider: "OpenAI", description: "Evidence-based, logical, precise. Examines data and structure." },
+  { label: "Strategist", model: "claude-sonnet-4-5", provider: "Anthropic", description: "Second-order thinking, trade-offs, long-term consequences." },
+  { label: "Synthesizer", model: "gemini-1.5-pro", provider: "Google", description: "Cross-domain insights, novel framings, creative alternatives." },
 ];
 
 export default function Settings() {
@@ -123,9 +123,14 @@ export default function Settings() {
         >
           {MODEL_ROLES.map((m) => (
             <SettingsRow key={m.label} label={m.label} description={m.description}>
-              <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">
-                {m.model}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs px-2 py-0.5 rounded-md bg-primary/8 border border-primary/15 text-primary/70 font-medium">
+                  {m.provider}
+                </span>
+                <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">
+                  {m.model}
+                </span>
+              </div>
             </SettingsRow>
           ))}
         </SettingsSection>
@@ -151,12 +156,17 @@ export default function Settings() {
             </span>
           </SettingsRow>
           <SettingsRow
-            label="Synthesis Model"
-            description="Model that produces the final Council synthesis"
+            label="Synthesis Chair"
+            description="Model that reads all three outputs and produces the final synthesis"
           >
-            <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">
-              gpt-5.4
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs px-2 py-0.5 rounded-md bg-primary/8 border border-primary/15 text-primary/70 font-medium">
+                OpenAI
+              </span>
+              <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">
+                gpt-4.1
+              </span>
+            </div>
           </SettingsRow>
         </SettingsSection>
 

@@ -1,4 +1,6 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
+import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { Response } from "express";
 
 export type QueryMode =
@@ -12,6 +14,7 @@ export interface ModelConfig {
   name: string;
   label: string;
   model: string;
+  provider: "openai" | "anthropic" | "google";
   systemPrompt: string;
 }
 
@@ -19,21 +22,24 @@ const MODELS: ModelConfig[] = [
   {
     name: "analyst",
     label: "Analyst",
-    model: "gpt-4o",
+    model: "gpt-4.1",
+    provider: "openai",
     systemPrompt:
       "You are a rigorous analytical thinker. You examine questions through the lens of evidence, data, and logical structure. You identify what is known, what is assumed, and what is uncertain. Be direct, precise, and transparent about confidence levels. Write in clear structured paragraphs. Aim for depth and specificity, not breadth.",
   },
   {
     name: "strategist",
     label: "Strategist",
-    model: "gpt-4.1",
+    model: "claude-sonnet-4-5",
+    provider: "anthropic",
     systemPrompt:
       "You are a senior strategic advisor with expertise in decision-making under uncertainty. You focus on second-order effects, hidden trade-offs, stakeholder dynamics, timing, and long-term consequences. You surface assumptions others miss and challenge the framing of questions when warranted. Be direct and opinionated — a good strategist doesn't hedge everything.",
   },
   {
     name: "synthesizer",
     label: "Synthesizer",
-    model: "gpt-5.4",
+    model: "gemini-1.5-pro",
+    provider: "google",
     systemPrompt:
       "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted and bring in cross-domain insights the other models might miss. Be specific and concrete — avoid vague generalities.",
   },
@@ -66,7 +72,7 @@ List 3-5 hidden assumptions embedded in this analysis. Be specific — name the 
 async function extractAssumptions(response: string, query: string): Promise<string[]> {
   try {
     const result = await openai.chat.completions.create({
-      model: "gpt-5-nano",
+      model: "gpt-4o-mini",
       max_completion_tokens: 512,
       messages: [
         {
@@ -82,6 +88,102 @@ async function extractAssumptions(response: string, query: string): Promise<stri
     return [];
   }
 }
+
+// ── Per-provider streaming runners ──────────────────────────────────────────
+
+async function runOpenAIModel(
+  model: ModelConfig,
+  modelIndex: number,
+  userContent: string,
+  sendEvent: (data: object) => void
+): Promise<string> {
+  let fullResponse = "";
+  const stream = await openai.chat.completions.create({
+    model: model.model,
+    max_completion_tokens: 1200,
+    messages: [
+      { role: "system", content: model.systemPrompt },
+      { role: "user", content: userContent },
+    ],
+    stream: true,
+  });
+  for await (const chunk of stream) {
+    const content = chunk.choices[0]?.delta?.content;
+    if (content) {
+      fullResponse += content;
+      sendEvent({ type: "model_chunk", modelIndex, content });
+    }
+  }
+  return fullResponse;
+}
+
+async function runAnthropicModel(
+  model: ModelConfig,
+  modelIndex: number,
+  userContent: string,
+  sendEvent: (data: object) => void
+): Promise<string> {
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  let fullResponse = "";
+  const stream = anthropic.messages.stream({
+    model: model.model,
+    max_tokens: 1200,
+    system: model.systemPrompt,
+    messages: [{ role: "user", content: userContent }],
+  });
+  for await (const event of stream) {
+    if (
+      event.type === "content_block_delta" &&
+      event.delta.type === "text_delta"
+    ) {
+      const text = event.delta.text;
+      fullResponse += text;
+      sendEvent({ type: "model_chunk", modelIndex, content: text });
+    }
+  }
+  return fullResponse;
+}
+
+async function runGoogleModel(
+  model: ModelConfig,
+  modelIndex: number,
+  userContent: string,
+  sendEvent: (data: object) => void
+): Promise<string> {
+  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  const gmodel = genAI.getGenerativeModel({
+    model: model.model,
+    systemInstruction: model.systemPrompt,
+  });
+  let fullResponse = "";
+  const result = await gmodel.generateContentStream(userContent);
+  for await (const chunk of result.stream) {
+    const text = chunk.text();
+    if (text) {
+      fullResponse += text;
+      sendEvent({ type: "model_chunk", modelIndex, content: text });
+    }
+  }
+  return fullResponse;
+}
+
+async function runModelByProvider(
+  model: ModelConfig,
+  modelIndex: number,
+  userContent: string,
+  sendEvent: (data: object) => void
+): Promise<string> {
+  switch (model.provider) {
+    case "openai":
+      return runOpenAIModel(model, modelIndex, userContent, sendEvent);
+    case "anthropic":
+      return runAnthropicModel(model, modelIndex, userContent, sendEvent);
+    case "google":
+      return runGoogleModel(model, modelIndex, userContent, sendEvent);
+  }
+}
+
+// ── Synthesis prompt ─────────────────────────────────────────────────────────
 
 function getSynthesisPrompt(
   query: string,
@@ -193,6 +295,8 @@ Critical requirements:
 - Return only valid JSON, no markdown, no preamble`;
 }
 
+// ── Main entry point ──────────────────────────────────────────────────────────
+
 export async function runCouncilAnalysis(
   query: string,
   mode: QueryMode,
@@ -207,34 +311,14 @@ export async function runCouncilAnalysis(
   const modeInstructions = getModeInstructions(mode);
   const modelResponses: Array<{ label: string; response: string }> = [];
 
-  // Run all 3 models in parallel with streaming
+  // Run all 3 models in parallel — each on its own provider
   const modelPromises = MODELS.map(async (model, modelIndex) => {
     sendEvent({ type: "model_start", modelIndex, modelLabel: model.label, modelName: model.name });
 
-    let fullResponse = "";
+    const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`;
+    const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
 
-    const stream = await openai.chat.completions.create({
-      model: model.model,
-      max_completion_tokens: 1200,
-      messages: [
-        { role: "system", content: model.systemPrompt },
-        {
-          role: "user",
-          content: `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`,
-        },
-      ],
-      stream: true,
-    });
-
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        fullResponse += content;
-        sendEvent({ type: "model_chunk", modelIndex, content });
-      }
-    }
-
-    // Extract assumptions in parallel
+    // Extract assumptions in parallel with DB write
     const assumptions = await extractAssumptions(fullResponse, query);
     const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
 
@@ -245,12 +329,12 @@ export async function runCouncilAnalysis(
 
   await Promise.all(modelPromises);
 
-  // Synthesize
+  // Synthesis — GPT-4.1 as the chair
   sendEvent({ type: "synthesis_start" });
 
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
-    model: "gpt-5.4",
+    model: "gpt-4.1",
     max_completion_tokens: 3000,
     messages: [
       {
@@ -356,8 +440,9 @@ export async function runFollowUp(
     { role: "user", content: question },
   ];
 
+  // Follow-up chair: GPT-4.1
   const stream = await openai.chat.completions.create({
-    model: "gpt-5.4",
+    model: "gpt-4.1",
     stream: true,
     messages,
   });
