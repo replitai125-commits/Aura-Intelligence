@@ -1,0 +1,1 @@
+- [Follow-up Council architecture](follow-up-council-arch.md) — multi-round council streaming, synthesis cast, 4-source chip labels, shared markdown renderer

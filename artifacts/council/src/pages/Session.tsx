@@ -4,12 +4,10 @@ import { Shell } from "@/components/layout/Shell";
 import { ModeBadge } from "@/components/council/ModeBadge";
 import { ModelCard } from "@/components/council/ModelCard";
 import { SynthesisPanel } from "@/components/council/SynthesisPanel";
-import { FollowUpThread } from "@/components/council/FollowUpThread";
+import { FollowUpCouncil } from "@/components/council/FollowUpCouncil";
 import { useCouncilStream } from "@/hooks/use-council-stream";
-import { useCredits } from "@/hooks/use-credits";
 import {
   useGetCouncilSession,
-  useCreateCouncilSession,
   getGetCouncilSessionQueryKey
 } from "@workspace/api-client-react";
 import {
@@ -63,26 +61,13 @@ export default function Session() {
     query: { enabled: !!sessionId, queryKey: getGetCouncilSessionQueryKey(sessionId!) }
   });
 
-  const createSession = useCreateCouncilSession();
   const [prefillQuestion, setPrefillQuestion] = useState("");
   const onPrefillConsumed = useCallback(() => setPrefillQuestion(""), []);
-  const { deductCredits, showGateModal } = useCredits();
 
   const needsStream = session && session.status !== "complete" && session.status !== "error";
   const streamState = useCouncilStream(needsStream ? sessionId : null, session?.query);
 
-  // Chip clicks fill the follow-up input (don't create a new session)
   const handleChipClick = (question: string) => setPrefillQuestion(question);
-
-  // "Re-run full Council" — costs 3 credits
-  const handleRerunCouncil = async (query: string) => {
-    const ok = await deductCredits(3);
-    if (!ok) { showGateModal(); return; }
-    createSession.mutate(
-      { data: { query } },
-      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
-    );
-  };
 
   /* ── Loading ── */
   if (isLoading) {
@@ -287,23 +272,22 @@ export default function Session() {
           </div>
         )}
 
-        {/* ── Follow-up conversation thread ── */}
+        {/* ── Follow-up Council ── */}
         {synthesis && session.status === "complete" && sessionId && session.modelResponses && (
           <div className="pt-4 border-t border-border/50">
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-2 mb-6">
               <MessageSquarePlus className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                Follow-up conversation
+                Follow-up Council
               </span>
             </div>
-            <FollowUpThread
+            <FollowUpCouncil
               sessionId={sessionId}
               originalQuery={session.query}
-              synthesis={synthesis}
-              modelResponses={session.modelResponses}
+              originalSynthesis={synthesis}
+              originalModelResponses={session.modelResponses}
               prefillQuestion={prefillQuestion}
               onPrefillConsumed={onPrefillConsumed}
-              onRerunCouncil={handleRerunCouncil}
             />
           </div>
         )}

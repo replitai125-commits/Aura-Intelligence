@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 interface SynthesisPanelProps {
   synthesis: CouncilSynthesis;
-  onFollowUpClick: (query: string) => void;
+  onFollowUpClick?: (query: string) => void;
 }
 
 /* ── helpers ── */
@@ -394,7 +394,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
       )}
 
       {/* ── Follow-up Questions ── */}
-      {synthesis.followUpQuestions && synthesis.followUpQuestions.length > 0 && (
+      {onFollowUpClick && synthesis.followUpQuestions && synthesis.followUpQuestions.length > 0 && (
         <div className="pt-2 border-t border-border/50">
           <div className="flex items-center gap-1.5 mb-3">
             <MessageSquarePlus className="h-3.5 w-3.5 text-muted-foreground" />

@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import ReactMarkdown from "react-markdown";
 import { Send, RotateCcw, Loader2, User, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCredits } from "@/hooks/use-credits";
+import { MarkdownContent } from "@/lib/markdown";
 import type { CouncilSynthesis, ModelResponse } from "@workspace/api-client-react";
 
 interface Message {
@@ -20,20 +20,6 @@ interface FollowUpThreadProps {
   onPrefillConsumed: () => void;
   onRerunCouncil: (question: string) => void;
 }
-
-const mdComponents = {
-  h1: ({ children }: { children?: React.ReactNode }) => <h1 className="text-sm font-bold text-foreground mt-3 mb-1.5">{children}</h1>,
-  h2: ({ children }: { children?: React.ReactNode }) => <h2 className="text-sm font-bold text-foreground mt-3 mb-1.5">{children}</h2>,
-  h3: ({ children }: { children?: React.ReactNode }) => <h3 className="text-sm font-semibold text-foreground mt-2 mb-1">{children}</h3>,
-  p: ({ children }: { children?: React.ReactNode }) => <p className="mb-2 leading-relaxed last:mb-0">{children}</p>,
-  strong: ({ children }: { children?: React.ReactNode }) => <strong className="font-semibold text-foreground">{children}</strong>,
-  em: ({ children }: { children?: React.ReactNode }) => <em className="italic">{children}</em>,
-  ul: ({ children }: { children?: React.ReactNode }) => <ul className="list-disc list-outside ml-4 space-y-1 mb-2">{children}</ul>,
-  ol: ({ children }: { children?: React.ReactNode }) => <ol className="list-decimal list-outside ml-4 space-y-1 mb-2">{children}</ol>,
-  li: ({ children }: { children?: React.ReactNode }) => <li className="leading-relaxed">{children}</li>,
-  code: ({ children }: { children?: React.ReactNode }) => <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono text-foreground/80">{children}</code>,
-  blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-border pl-3 text-muted-foreground italic my-2">{children}</blockquote>,
-};
 
 export function FollowUpThread({
   sessionId, originalQuery, synthesis, modelResponses,
@@ -150,7 +136,6 @@ export function FollowUpThread({
 
   return (
     <div className="space-y-4">
-      {/* Conversation thread */}
       <AnimatePresence initial={false}>
         {history.map((msg, i) => (
           <motion.div
@@ -160,7 +145,6 @@ export function FollowUpThread({
             transition={{ duration: 0.25 }}
           >
             {msg.role === "user" ? (
-              /* User bubble */
               <div className="flex items-start gap-3 justify-end">
                 <div className="max-w-[82%] px-4 py-3 rounded-xl bg-primary/10 border border-primary/20">
                   <p className="text-sm text-foreground leading-relaxed">{msg.content}</p>
@@ -170,7 +154,6 @@ export function FollowUpThread({
                 </div>
               </div>
             ) : (
-              /* Assistant response */
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0 w-7 h-7 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mt-0.5">
                   <Zap className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
@@ -178,12 +161,9 @@ export function FollowUpThread({
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="rounded-xl border border-border bg-card p-4">
                     <div className="text-sm text-foreground/90 leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
-                      <ReactMarkdown components={mdComponents}>
-                        {msg.content}
-                      </ReactMarkdown>
+                      <MarkdownContent content={msg.content} />
                     </div>
                   </div>
-                  {/* Re-run full Council button */}
                   {(() => {
                     const userIdx = userMessageIndexFor(i);
                     const userQuestion = userIdx >= 0 ? history[userIdx].content : "";
@@ -204,7 +184,6 @@ export function FollowUpThread({
         ))}
       </AnimatePresence>
 
-      {/* Streaming response */}
       <AnimatePresence>
         {isStreaming && (
           <motion.div
@@ -220,9 +199,7 @@ export function FollowUpThread({
               {streamingContent ? (
                 <div className="rounded-xl border border-emerald-500/20 bg-card p-4">
                   <div className="text-sm text-foreground/90 leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
-                    <ReactMarkdown components={mdComponents}>
-                      {streamingContent}
-                    </ReactMarkdown>
+                    <MarkdownContent content={streamingContent} />
                     <span className="inline-block ml-0.5 w-0.5 h-4 bg-emerald-500 align-middle rounded-full animate-pulse" />
                   </div>
                 </div>
@@ -240,7 +217,6 @@ export function FollowUpThread({
 
       <div ref={threadEndRef} />
 
-      {/* Error */}
       {error && (
         <div className="flex items-center gap-2 text-xs text-destructive px-1">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -248,7 +224,6 @@ export function FollowUpThread({
         </div>
       )}
 
-      {/* Input */}
       <div className="flex gap-2 items-end">
         <textarea
           ref={textareaRef}

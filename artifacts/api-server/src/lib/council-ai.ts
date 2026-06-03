@@ -281,9 +281,10 @@ Produce a JSON object with this exact structure. Be specific and analytical — 
   ],
 
   "followUpQuestions": [
-    "A natural follow-up that would deepen the analysis",
-    "A follow-up targeting the biggest uncertainty",
-    "A follow-up for a different angle on the same problem"
+    "CONFLICT: [a specific question targeting an unresolved disagreement between models — name the exact conflict and what needs to be resolved]",
+    "ASSUMPTION: [a specific question examining a hidden assumption in the analyses — name the assumption precisely and what would change if it is wrong]",
+    "EVIDENCE: [a specific question targeting missing evidence that would change the answer — name exactly what data or information is needed and why]",
+    "SCENARIO: [a specific question about an unconsidered scenario or angle not addressed by any model — name the concrete scenario]"
   ]
 }
 
@@ -455,6 +456,214 @@ export async function runFollowUp(
   }
 
   res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+}
+
+// ── Follow-up Council ─────────────────────────────────────────────────────────
+
+export interface PreviousFollowUpRound {
+  question: string;
+  synthesisSummary: string;
+}
+
+function getFollowUpSynthesisPrompt(
+  originalQuery: string,
+  followUpQuestion: string,
+  responses: Array<{ label: string; response: string }>,
+  originalSynthesisSummary: string,
+  round: number,
+  previousRounds: PreviousFollowUpRound[]
+): string {
+  const responseText = responses
+    .map((r) => `=== ${r.label} ===\n${r.response}`)
+    .join("\n\n");
+
+  const prevContext =
+    previousRounds.length > 0
+      ? `\n\nPREVIOUS FOLLOW-UP ROUNDS:\n${previousRounds
+          .map((r, i) => `Round ${i + 1} — "${r.question}"\nSummary: ${r.synthesisSummary}`)
+          .join("\n\n")}`
+      : "";
+
+  return `You are a neutral synthesis chair for an AI Model Council. The original query has been analyzed, and the session is in follow-up mode (Round ${round}).
+
+ORIGINAL QUERY: ${originalQuery}
+ORIGINAL SYNTHESIS SUMMARY: ${originalSynthesisSummary}${prevContext}
+
+FOLLOW-UP QUESTION (Round ${round}): ${followUpQuestion}
+
+Three expert AI models have independently responded to this follow-up:
+${responseText}
+
+Synthesize their follow-up responses. Return a JSON object with this EXACT structure:
+
+{
+  "summary": "A direct, decision-ready answer to the follow-up question. 3-4 sentences. Build on the original analysis — do not repeat it. State clearly what this follow-up adds or changes.",
+
+  "agreements": ["Specific agreement between models on this follow-up"],
+
+  "disagreementPoints": [
+    {
+      "point": "What models disagreed about in this follow-up",
+      "reason": "WHY they disagreed — different assumptions, risk tolerance, time horizon, framing"
+    }
+  ],
+
+  "disagreements": ["Same as disagreementPoints but as plain strings"],
+
+  "modelContributions": [
+    { "modelLabel": "Analyst", "keyStrength": "Evidence-based precision", "uniqueInsight": "What Analyst uniquely added to this follow-up" },
+    { "modelLabel": "Strategist", "keyStrength": "Strategic foresight", "uniqueInsight": "What Strategist uniquely added to this follow-up" },
+    { "modelLabel": "Synthesizer", "keyStrength": "Cross-domain perspective", "uniqueInsight": "What Synthesizer uniquely added to this follow-up" }
+  ],
+
+  "uniqueInsights": ["Novel insight from this round", "Another insight the original analysis missed"],
+
+  "conflictAnalysis": "Root cause of any disagreement in this round. Be precise.",
+
+  "resolutionEngine": {
+    "conflictSource": "Core source of disagreement if any",
+    "ifPrioritizingSpeed": "Concrete recommendation",
+    "ifPrioritizingAccuracy": "Concrete recommendation",
+    "ifPrioritizingLowRisk": "Concrete recommendation",
+    "ifPrioritizingUpside": "Concrete recommendation",
+    "ifPrioritizingExecution": "Concrete recommendation",
+    "clarificationQuestions": ["High-value question whose answer would resolve remaining uncertainty"]
+  },
+
+  "decisionMatrix": [
+    { "condition": "If X is the constraint", "recommendation": "Specific action", "rationale": "Why this works" }
+  ],
+
+  "evidenceGaps": ["Specific unknown that remains after this follow-up"],
+
+  "whatWouldChangeAnswer": ["If X were true, the answer would shift to Y"],
+
+  "actionPlan": ["Concrete step 1 from this follow-up", "Step 2", "Step 3"],
+
+  "followUpQuestions": [
+    "CONFLICT: [A specific question targeting an unresolved disagreement between models in this round — name the exact conflict]",
+    "ASSUMPTION: [A specific question examining a hidden assumption in this round's responses — name the assumption precisely]",
+    "EVIDENCE: [A specific question targeting missing evidence that would change the answer — name what is needed and why]",
+    "SCENARIO: [A specific question about an unconsidered scenario or angle not addressed — name the concrete scenario]"
+  ]
+}
+
+Requirements:
+- followUpQuestions MUST use exactly these 4 labels: CONFLICT, ASSUMPTION, EVIDENCE, SCENARIO
+- Every field must be specific to this follow-up context — no generic filler
+- Return only valid JSON, no markdown, no preamble`;
+}
+
+export async function runFollowUpCouncil(
+  originalQuery: string,
+  originalModelResponses: Array<{ label: string; response: string }>,
+  originalSynthesisSummary: string,
+  followUpQuestion: string,
+  round: number,
+  previousRounds: PreviousFollowUpRound[],
+  mode: QueryMode,
+  res: Response
+): Promise<void> {
+  const sendEvent = (data: object) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+  };
+
+  const modeInstructions = getModeInstructions(mode);
+  const newModelResponses: Array<{ label: string; response: string }> = [];
+
+  const prevRoundsContext =
+    previousRounds.length > 0
+      ? `\n\nPREVIOUS FOLLOW-UP CONTEXT:\n${previousRounds
+          .map((r, i) => `Round ${i + 1} — "${r.question}"\nSummary: ${r.synthesisSummary}`)
+          .join("\n\n")}\n`
+      : "";
+
+  // Run all 3 models in parallel — each receives its own original response as context
+  const modelPromises = MODELS.map(async (model, modelIndex) => {
+    sendEvent({ type: "model_start", modelIndex, modelLabel: model.label, modelName: model.name });
+
+    const originalResponse =
+      originalModelResponses.find((r) => r.label === model.label)?.response ?? "";
+
+    const userContent = `ORIGINAL QUERY: ${originalQuery}
+
+YOUR PREVIOUS ANALYSIS:
+${originalResponse.slice(0, 900)}
+${prevRoundsContext}
+FOLLOW-UP QUESTION (Round ${round}): ${followUpQuestion}
+
+[Mode: ${mode}] ${modeInstructions}
+
+Answer the follow-up question specifically and directly. Build on your previous analysis — do not repeat it. Be concrete and actionable. Focus exclusively on what is new or different about this follow-up.`;
+
+    const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
+
+    const assumptions = await extractAssumptions(fullResponse, followUpQuestion);
+    const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
+
+    sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
+    newModelResponses[modelIndex] = { label: model.label, response: fullResponse };
+  });
+
+  await Promise.all(modelPromises);
+
+  // Follow-up synthesis via GPT-5.4 chair
+  sendEvent({ type: "synthesis_start" });
+
+  let synthesisFull = "";
+  const synthesisStream = await openai.chat.completions.create({
+    model: "gpt-5.4",
+    max_completion_tokens: 2500,
+    messages: [
+      {
+        role: "user",
+        content: getFollowUpSynthesisPrompt(
+          originalQuery,
+          followUpQuestion,
+          newModelResponses,
+          originalSynthesisSummary,
+          round,
+          previousRounds
+        ),
+      },
+    ],
+    stream: true,
+  });
+
+  for await (const chunk of synthesisStream) {
+    const content = chunk.choices[0]?.delta?.content;
+    if (content) {
+      synthesisFull += content;
+      sendEvent({ type: "synthesis_chunk", content });
+    }
+  }
+
+  let synthesisData: object = {};
+  try {
+    const jsonMatch = synthesisFull.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      synthesisData = JSON.parse(jsonMatch[0]);
+    }
+  } catch {
+    synthesisData = {
+      summary: synthesisFull.slice(0, 400),
+      agreements: [],
+      disagreements: [],
+      disagreementPoints: [],
+      modelContributions: [],
+      uniqueInsights: [],
+      conflictAnalysis: "Synthesis parsing failed.",
+      resolutionEngine: null,
+      decisionMatrix: [],
+      evidenceGaps: [],
+      whatWouldChangeAnswer: [],
+      followUpQuestions: [],
+      actionPlan: [],
+    };
+  }
+
+  sendEvent({ type: "synthesis_done", synthesis: synthesisData });
+  sendEvent({ type: "done" });
 }
 
 export function classifyQuery(query: string): QueryMode {

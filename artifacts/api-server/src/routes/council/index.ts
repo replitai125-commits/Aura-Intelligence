@@ -10,7 +10,10 @@ import {
   CouncilFollowUpParams,
   CouncilFollowUpBody,
 } from "@workspace/api-zod";
-import { runCouncilAnalysis, runFollowUp, classifyQuery, type QueryMode, type FollowUpMessage } from "../../lib/council-ai";
+import {
+  runCouncilAnalysis, runFollowUp, runFollowUpCouncil, classifyQuery,
+  type QueryMode, type FollowUpMessage, type PreviousFollowUpRound
+} from "../../lib/council-ai";
 import { MODELS_META } from "../../lib/council-models-meta";
 
 const router: IRouter = Router();
@@ -254,6 +257,78 @@ router.post("/council/sessions/:id/followup", async (req, res): Promise<void> =>
   } catch (err) {
     req.log.error({ err }, "Follow-up failed");
     res.write(`data: ${JSON.stringify({ type: "error", message: "Follow-up failed. Please try again." })}\n\n`);
+  }
+
+  res.end();
+});
+
+router.post("/council/sessions/:id/followup-council", async (req, res): Promise<void> => {
+  const params = GetCouncilSessionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const body = req.body as Record<string, unknown>;
+  const question = typeof body.question === "string" ? body.question.trim() : "";
+  const round = typeof body.round === "number" && Number.isInteger(body.round) ? body.round : 0;
+  const previousRounds: PreviousFollowUpRound[] = Array.isArray(body.previousRounds)
+    ? (body.previousRounds as Array<Record<string, unknown>>).map((r) => ({
+        question: typeof r.question === "string" ? r.question : "",
+        synthesisSummary: typeof r.synthesisSummary === "string" ? r.synthesisSummary : "",
+      }))
+    : [];
+
+  if (!question || round < 1 || round > 5) {
+    res.status(400).json({ error: "Invalid request: question and round (1–5) required" });
+    return;
+  }
+
+  const [session] = await db
+    .select()
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id));
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const modelResponses = await db
+    .select()
+    .from(modelResponsesTable)
+    .where(eq(modelResponsesTable.sessionId, session.id))
+    .orderBy(modelResponsesTable.id);
+
+  const [synthesis] = await db
+    .select()
+    .from(councilSynthesesTable)
+    .where(eq(councilSynthesesTable.sessionId, session.id));
+
+  const originalSynthesisSummary = (synthesis?.summary as string) ?? "";
+  const originalModelResponses = modelResponses.map((r) => ({
+    label: r.modelLabel,
+    response: r.response,
+  }));
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
+  try {
+    await runFollowUpCouncil(
+      session.query,
+      originalModelResponses,
+      originalSynthesisSummary,
+      question,
+      round,
+      previousRounds,
+      session.mode as QueryMode,
+      res
+    );
+  } catch (err) {
+    req.log.error({ err }, "Follow-up council failed");
+    res.write(`data: ${JSON.stringify({ type: "error", message: "Follow-up council failed. Please try again." })}\n\n`);
   }
 
   res.end();
