@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Hexagon, LayoutDashboard, History, Settings,
-  Moon, Sun, Plus
+  Moon, Sun, Plus, LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ function NavLink({ href, icon: Icon, label, active }: NavLinkProps) {
 export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
+  const { user, signOut } = useAuth();
 
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
@@ -86,6 +88,27 @@ export function Shell({ children }: { children: ReactNode }) {
                 : <Moon className="h-4 w-4" />
               }
             </Button>
+
+            {/* User avatar + sign out */}
+            {user && (
+              <div className="flex items-center gap-1.5 pl-1 border-l border-border/60">
+                <div
+                  className="w-7 h-7 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center text-xs font-semibold text-primary select-none"
+                  title={user.email ?? ""}
+                >
+                  {(user.user_metadata?.full_name as string)?.[0]?.toUpperCase() ?? user.email?.[0]?.toUpperCase() ?? "?"}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  onClick={signOut}
+                  title="Sign out"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </header>
