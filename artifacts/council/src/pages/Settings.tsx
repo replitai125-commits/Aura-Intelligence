@@ -75,8 +75,8 @@ function ThemeOption({ value, current, icon: Icon, label, onSelect }: ThemeOptio
 }
 
 const MODEL_ROLES = [
-  { label: "Analyst", model: "gpt-5.1", description: "Evidence-based, logical, precise. Examines data and structure." },
-  { label: "Strategist", model: "gpt-5.2", description: "Second-order thinking, trade-offs, long-term consequences." },
+  { label: "Analyst", model: "gpt-4o", description: "Evidence-based, logical, precise. Examines data and structure." },
+  { label: "Strategist", model: "gpt-4.1", description: "Second-order thinking, trade-offs, long-term consequences." },
   { label: "Synthesizer", model: "gpt-5.4", description: "Cross-domain insights, novel framings, creative alternatives." },
 ];
 
