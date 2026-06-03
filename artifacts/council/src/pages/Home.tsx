@@ -2,6 +2,7 @@ import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
+import { useCredits } from "@/hooks/use-credits";
 import { useGetCouncilStats, useCreateCouncilSession, useListCouncilSessions } from "@workspace/api-client-react";
 import { formatDistanceToNow } from "date-fns";
 import { motion, type Variants } from "framer-motion";
@@ -41,7 +42,11 @@ export default function Home() {
   const { data: sessions, isLoading: sessionsLoading } = useListCouncilSessions();
   const createSession = useCreateCouncilSession();
 
-  const handleQuerySubmit = (query: string) => {
+  const { deductCredits, showGateModal } = useCredits();
+
+  const handleQuerySubmit = async (query: string) => {
+    const ok = await deductCredits(3);
+    if (!ok) { showGateModal(); return; }
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }

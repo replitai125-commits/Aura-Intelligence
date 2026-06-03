@@ -4,6 +4,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth, AuthContext, createAuthState } from "@/hooks/use-auth";
+import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
+import { CreditsGateModal } from "@/components/council/CreditsGateModal";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import History from "@/pages/History";
@@ -30,6 +32,16 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const auth = createAuthState();
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+}
+
+function CreditsProvider({ children }: { children: React.ReactNode }) {
+  const credits = createCreditsState();
+  return (
+    <CreditsContext.Provider value={credits}>
+      {children}
+      <CreditsGateModal />
+    </CreditsContext.Provider>
+  );
 }
 
 function LoadingScreen() {
@@ -80,10 +92,12 @@ function App() {
       <TooltipProvider>
         <ThemeProvider>
           <AuthProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-            <Toaster position="top-center" richColors />
+            <CreditsProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <Router />
+              </WouterRouter>
+              <Toaster position="top-center" richColors />
+            </CreditsProvider>
           </AuthProvider>
         </ThemeProvider>
       </TooltipProvider>

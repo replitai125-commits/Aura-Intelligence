@@ -2,9 +2,10 @@ import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { useCredits } from "@/hooks/use-credits";
 import {
   Hexagon, LayoutDashboard, History, Settings,
-  Moon, Sun, Plus, LogOut
+  Moon, Sun, Plus, LogOut, Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
+  const { credits, loading: creditsLoading } = useCredits();
 
   const toggleTheme = () => setTheme(resolvedTheme === "dark" ? "light" : "dark");
 
@@ -88,6 +90,21 @@ export function Shell({ children }: { children: ReactNode }) {
                 : <Moon className="h-4 w-4" />
               }
             </Button>
+
+            {/* Credits pill */}
+            {!creditsLoading && credits !== null && (
+              <div className={cn(
+                "hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border",
+                credits === 0
+                  ? "bg-destructive/10 border-destructive/20 text-destructive"
+                  : credits <= 3
+                    ? "bg-warning/10 border-warning/20 text-warning"
+                    : "bg-primary/8 border-primary/15 text-primary"
+              )}>
+                <Zap className="h-3 w-3" />
+                {credits} credit{credits !== 1 ? "s" : ""}
+              </div>
+            )}
 
             {/* User avatar + sign out */}
             {user && (

@@ -6,6 +6,7 @@ import { ModelCard } from "@/components/council/ModelCard";
 import { SynthesisPanel } from "@/components/council/SynthesisPanel";
 import { FollowUpThread } from "@/components/council/FollowUpThread";
 import { useCouncilStream } from "@/hooks/use-council-stream";
+import { useCredits } from "@/hooks/use-credits";
 import {
   useGetCouncilSession,
   useCreateCouncilSession,
@@ -65,6 +66,7 @@ export default function Session() {
   const createSession = useCreateCouncilSession();
   const [prefillQuestion, setPrefillQuestion] = useState("");
   const onPrefillConsumed = useCallback(() => setPrefillQuestion(""), []);
+  const { deductCredits, showGateModal } = useCredits();
 
   const needsStream = session && session.status !== "complete" && session.status !== "error";
   const streamState = useCouncilStream(needsStream ? sessionId : null, session?.query);
@@ -72,8 +74,10 @@ export default function Session() {
   // Chip clicks fill the follow-up input (don't create a new session)
   const handleChipClick = (question: string) => setPrefillQuestion(question);
 
-  // "Re-run full Council" creates a new session
-  const handleRerunCouncil = (query: string) => {
+  // "Re-run full Council" — costs 3 credits
+  const handleRerunCouncil = async (query: string) => {
+    const ok = await deductCredits(3);
+    if (!ok) { showGateModal(); return; }
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }

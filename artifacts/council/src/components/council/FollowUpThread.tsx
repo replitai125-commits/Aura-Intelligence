@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { Send, RotateCcw, Loader2, User, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCredits } from "@/hooks/use-credits";
 import type { CouncilSynthesis, ModelResponse } from "@workspace/api-client-react";
 
 interface Message {
@@ -61,9 +62,14 @@ export function FollowUpThread({
     }
   }, [history, streamingContent, isStreaming]);
 
+  const { deductCredits, showGateModal } = useCredits();
+
   const submit = async () => {
     const question = input.trim();
     if (!question || isStreaming) return;
+
+    const ok = await deductCredits(1);
+    if (!ok) { showGateModal(); return; }
 
     setInput("");
     setError(null);
