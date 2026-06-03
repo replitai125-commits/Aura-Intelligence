@@ -48,12 +48,14 @@ export default function Login() {
   const handleGoogle = async () => {
     clearMessages();
     setGoogleLoading(true);
-    const base = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "");
+    // Redirect back to the app root — this matches the Supabase project's
+    // Site URL which is always in the redirect allowlist, avoiding the
+    // "redirect_uri mismatch" that occurs with custom /auth/callback paths
+    // that haven't been added to the Supabase allowlist.
+    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: {
-        redirectTo: `${base}/auth/callback`,
-      },
+      options: { redirectTo },
     });
     if (error) {
       setError(error.message);

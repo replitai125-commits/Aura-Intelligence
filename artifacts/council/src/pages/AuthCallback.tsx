@@ -12,45 +12,30 @@ export default function AuthCallback() {
 
     const base = import.meta.env.BASE_URL || "/";
 
-    async function handleCallback() {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get("code");
-      const errorParam = params.get("error");
-      const errorDesc = params.get("error_description");
-
-      // Supabase returned an OAuth error (e.g. user denied access)
-      if (errorParam) {
-        setErrorMsg(errorDesc ?? errorParam);
-        return;
-      }
-
-      if (code) {
-        // Manually exchange the PKCE code for a session.
-        // detectSessionInUrl is disabled on the client so Supabase won't race
-        // us to consume this one-time code.
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) {
-          console.error("OAuth code exchange failed:", error.message);
-          setErrorMsg(`Sign-in failed: ${error.message}`);
-          return;
-        }
-        // Exchange succeeded — session is now in storage
-        window.location.replace(base);
-        return;
-      }
-
-      // No code and no error — check if a session is already set
-      // (can happen if the hash fragment was processed externally)
-      const { data } = await supabase.auth.getSession();
+    // detectSessionInUrl:true means Supabase already auto-processed the code.
+    // Just wait for the session to be ready then redirect to home.
+    supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
         window.location.replace(base);
         return;
       }
 
-      setErrorMsg("No sign-in code received. Please try again.");
-    }
+      // Session not ready yet — listen for it
+      const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_IN") {
+          window.location.replace(base);
+        }
+      });
 
-    handleCallback();
+      const timeout = setTimeout(() => {
+        setErrorMsg("Sign-in did not complete. Please try again.");
+      }, 8000);
+
+      return () => {
+        listener.subscription.unsubscribe();
+        clearTimeout(timeout);
+      };
+    });
   }, []);
 
   const base = import.meta.env.BASE_URL || "/";
@@ -63,10 +48,7 @@ export default function AuthCallback() {
             <AlertCircle className="h-5 w-5 text-destructive" />
           </div>
           <p className="text-sm text-muted-foreground max-w-xs">{errorMsg}</p>
-          <a
-            href={base}
-            className="text-sm text-primary hover:underline font-medium"
-          >
+          <a href={base} className="text-sm text-primary hover:underline font-medium">
             Back to sign in
           </a>
         </div>

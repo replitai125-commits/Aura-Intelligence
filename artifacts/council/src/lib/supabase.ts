@@ -9,11 +9,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    // Disable auto URL detection — AuthCallback handles the code exchange
-    // manually. Auto-detection races with the manual call and "uses up" the
-    // one-time PKCE code before our callback page can process it, causing a
-    // silent failure that drops the user back to the login page.
-    detectSessionInUrl: false,
+    // Let Supabase auto-process any ?code= or #access_token in the URL.
+    // The redirectTo in signInWithOAuth points to the app root so Supabase
+    // uses its own Site URL (always allowlisted) rather than a custom callback
+    // path that may not be in the project's redirect allowlist.
+    detectSessionInUrl: true,
     persistSession: true,
     autoRefreshToken: true,
   },
