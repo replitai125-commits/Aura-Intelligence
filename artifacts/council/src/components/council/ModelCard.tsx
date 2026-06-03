@@ -1,8 +1,75 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import ReactMarkdown from "react-markdown";
 import { Brain, CheckCircle2, Loader2, Target, Zap, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+// Lightweight inline markdown parser — avoids ESM bundling issues with react-markdown v10
+function parseInline(text: string, key: string | number): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  // Match **bold**, *italic*, `code` in order
+  const rx = /(\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+?)`)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[2] !== undefined)
+      parts.push(<strong key={`${key}-b${m.index}`} className="font-semibold text-foreground">{m[2]}</strong>);
+    else if (m[3] !== undefined)
+      parts.push(<em key={`${key}-i${m.index}`} className="italic">{m[3]}</em>);
+    else if (m[4] !== undefined)
+      parts.push(<code key={`${key}-c${m.index}`} className="text-xs bg-muted px-1 py-0.5 rounded font-mono text-foreground/80">{m[4]}</code>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length === 1 ? parts[0] : <>{parts}</>;
+}
+
+function MarkdownContent({ content }: { content: string }) {
+  const nodes: React.ReactNode[] = [];
+  const lines = content.split("\n");
+  let i = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i];
+    const line = raw.trimEnd();
+
+    if (/^#{1}\s/.test(line)) {
+      nodes.push(<h1 key={i} className="text-base font-bold text-foreground mt-3 mb-1.5">{parseInline(line.replace(/^#{1}\s/, ""), i)}</h1>);
+    } else if (/^#{2}\s/.test(line)) {
+      nodes.push(<h2 key={i} className="text-sm font-bold text-foreground mt-3 mb-1.5">{parseInline(line.replace(/^#{2}\s/, ""), i)}</h2>);
+    } else if (/^#{3}\s/.test(line)) {
+      nodes.push(<h3 key={i} className="text-sm font-semibold text-foreground mt-2 mb-1">{parseInline(line.replace(/^#{3}\s/, ""), i)}</h3>);
+    } else if (/^[-*]\s/.test(line)) {
+      const items: React.ReactNode[] = [];
+      while (i < lines.length && /^[-*]\s/.test(lines[i].trimEnd())) {
+        const txt = lines[i].trimEnd().replace(/^[-*]\s/, "");
+        items.push(<li key={i} className="leading-relaxed">{parseInline(txt, i)}</li>);
+        i++;
+      }
+      nodes.push(<ul key={`ul${i}`} className="list-disc list-outside ml-4 space-y-1 mb-2">{items}</ul>);
+      continue;
+    } else if (/^\d+\.\s/.test(line)) {
+      const items: React.ReactNode[] = [];
+      while (i < lines.length && /^\d+\.\s/.test(lines[i].trimEnd())) {
+        const txt = lines[i].trimEnd().replace(/^\d+\.\s/, "");
+        items.push(<li key={i} className="leading-relaxed">{parseInline(txt, i)}</li>);
+        i++;
+      }
+      nodes.push(<ol key={`ol${i}`} className="list-decimal list-outside ml-4 space-y-1 mb-2">{items}</ol>);
+      continue;
+    } else if (/^>\s/.test(line)) {
+      nodes.push(<blockquote key={i} className="border-l-2 border-border pl-3 text-muted-foreground italic my-2">{parseInline(line.replace(/^>\s/, ""), i)}</blockquote>);
+    } else if (/^---+$/.test(line.trim())) {
+      nodes.push(<hr key={i} className="border-border/60 my-3" />);
+    } else if (line.trim() === "") {
+      // skip blank lines
+    } else {
+      nodes.push(<p key={i} className="mb-2 leading-relaxed">{parseInline(line, i)}</p>);
+    }
+    i++;
+  }
+  return <>{nodes}</>;
+}
 
 export interface ModelCardProps {
   label: string;
@@ -140,24 +207,7 @@ export function ModelCard({ label, content, assumptions = [], confidence, status
           ) : (
             <div className="space-y-3">
               <div className="text-sm leading-relaxed text-foreground/90 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
-                <ReactMarkdown
-                  components={{
-                    h1: ({ children }) => <h1 className="text-base font-bold text-foreground mt-3 mb-1.5">{children}</h1>,
-                    h2: ({ children }) => <h2 className="text-sm font-bold text-foreground mt-3 mb-1.5">{children}</h2>,
-                    h3: ({ children }) => <h3 className="text-sm font-semibold text-foreground mt-2 mb-1">{children}</h3>,
-                    p: ({ children }) => <p className="mb-2 leading-relaxed">{children}</p>,
-                    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
-                    em: ({ children }) => <em className="italic">{children}</em>,
-                    ul: ({ children }) => <ul className="list-disc list-outside ml-4 space-y-1 mb-2">{children}</ul>,
-                    ol: ({ children }) => <ol className="list-decimal list-outside ml-4 space-y-1 mb-2">{children}</ol>,
-                    li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-                    code: ({ children }) => <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono text-foreground/80">{children}</code>,
-                    blockquote: ({ children }) => <blockquote className="border-l-2 border-border pl-3 text-muted-foreground italic my-2">{children}</blockquote>,
-                    hr: () => <hr className="border-border/60 my-3" />,
-                  }}
-                >
-                  {displayContent}
-                </ReactMarkdown>
+                <MarkdownContent content={displayContent} />
                 {status === "streaming" && (
                   <motion.span
                     animate={{ opacity: [0, 1, 0] }}
