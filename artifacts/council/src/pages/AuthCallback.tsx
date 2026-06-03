@@ -12,23 +12,19 @@ export default function AuthCallback() {
     ran.current = true;
 
     const code = new URLSearchParams(window.location.search).get("code");
+    const base = import.meta.env.BASE_URL || "/";
 
     if (code) {
       supabase.auth
         .exchangeCodeForSession(code)
         .then(({ error }) => {
           if (error) console.error("OAuth callback error:", error.message);
-          setLocation("/");
+          // Hard redirect so the page reloads with the session fully in storage
+          window.location.replace(base);
         });
     } else {
       // No code — session may already be set via hash fragment (implicit flow)
-      supabase.auth.getSession().then(({ data }) => {
-        if (data.session) {
-          setLocation("/");
-        } else {
-          setLocation("/");
-        }
-      });
+      window.location.replace(base);
     }
   }, [setLocation]);
 

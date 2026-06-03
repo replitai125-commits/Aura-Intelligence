@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { Hexagon, Loader2, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ function GoogleIcon() {
 type Mode = "login" | "signup" | "reset";
 
 export default function Login() {
+  const [, setLocation] = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
@@ -78,6 +80,7 @@ export default function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        setLocation("/");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
