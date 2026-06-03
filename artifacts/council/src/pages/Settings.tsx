@@ -164,7 +164,7 @@ export default function Settings() {
                 OpenAI
               </span>
               <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">
-                gpt-4.1
+                gpt-5.4
               </span>
             </div>
           </SettingsRow>

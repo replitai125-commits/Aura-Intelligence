@@ -329,12 +329,12 @@ export async function runCouncilAnalysis(
 
   await Promise.all(modelPromises);
 
-  // Synthesis — GPT-4.1 as the chair
+  // Synthesis — GPT-5.4 as the chair
   sendEvent({ type: "synthesis_start" });
 
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
-    model: "gpt-4.1",
+    model: "gpt-5.4",
     max_completion_tokens: 3000,
     messages: [
       {
