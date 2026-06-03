@@ -46,10 +46,11 @@ export default function Login() {
   const handleGoogle = async () => {
     clearMessages();
     setGoogleLoading(true);
+    const base = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "") + "/",
+        redirectTo: `${base}/auth/callback`,
       },
     });
     if (error) {

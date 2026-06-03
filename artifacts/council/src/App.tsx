@@ -10,6 +10,7 @@ import History from "@/pages/History";
 import Session from "@/pages/Session";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
+import AuthCallback from "@/pages/AuthCallback";
 import { Hexagon } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -53,15 +54,23 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
 function Router() {
   return (
-    <AuthGuard>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/history" component={History} />
-        <Route path="/settings" component={Settings} />
-        <Route path="/session/:id" component={Session} />
-        <Route component={NotFound} />
-      </Switch>
-    </AuthGuard>
+    <Switch>
+      {/* Public — must be outside AuthGuard so Google can redirect here */}
+      <Route path="/auth/callback" component={AuthCallback} />
+
+      {/* Protected routes */}
+      <Route>
+        <AuthGuard>
+          <Switch>
+            <Route path="/" component={Home} />
+            <Route path="/history" component={History} />
+            <Route path="/settings" component={Settings} />
+            <Route path="/session/:id" component={Session} />
+            <Route component={NotFound} />
+          </Switch>
+        </AuthGuard>
+      </Route>
+    </Switch>
   );
 }
 
