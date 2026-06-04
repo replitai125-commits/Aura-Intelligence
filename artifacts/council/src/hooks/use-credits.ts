@@ -19,7 +19,7 @@ export const CreditsContext = createContext<CreditsContextValue>({
   creditsUsed: 0,
   plan: "free",
   loading: false,
-  deductCredits: async () => false,
+  deductCredits: async () => true,
   refreshCredits: async () => {},
   showGateModal: () => {},
   hideGateModal: () => {},
@@ -30,6 +30,9 @@ export function useCredits() {
   return useContext(CreditsContext);
 }
 
+/** How many credits a fresh user gets when the table can't be reached */
+const FALLBACK_CREDITS = 100;
+
 export function createCreditsState() {
   const { user } = useAuth();
   const [credits, setCredits] = useState<number | null>(null);
@@ -37,16 +40,27 @@ export function createCreditsState() {
   const [plan, setPlan] = useState("free");
   const [loading, setLoading] = useState(false);
   const [gateModalOpen, setGateModalOpen] = useState(false);
+  /** true when the Supabase table is missing or inaccessible */
+  const [creditsUnavailable, setCreditsUnavailable] = useState(false);
 
   const fetchCredits = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("user_credits")
       .select("credits_remaining, credits_used, plan_type")
       .eq("user_id", user.id)
       .single();
-    if (data) {
+
+    if (error || !data) {
+      // Table doesn't exist or user has no row yet — fail open with a large
+      // default so core functionality isn't blocked by the credits system.
+      setCreditsUnavailable(true);
+      setCredits(FALLBACK_CREDITS);
+      setCreditsUsed(0);
+      setPlan("free");
+    } else {
+      setCreditsUnavailable(false);
       setCredits(data.credits_remaining);
       setCreditsUsed(data.credits_used);
       setPlan(data.plan_type);
@@ -61,6 +75,7 @@ export function createCreditsState() {
       setCredits(null);
       setCreditsUsed(0);
       setPlan("free");
+      setCreditsUnavailable(false);
     }
   }, [user?.id, fetchCredits]);
 
@@ -70,19 +85,25 @@ export function createCreditsState() {
   ): Promise<boolean> => {
     if (!user?.id) return false;
 
+    // If the credits table is unavailable, allow the query but don't deduct.
+    if (creditsUnavailable) return true;
+
     // Always fetch fresh from Supabase — never use cached value
-    const { data: fresh } = await supabase
+    const { data: fresh, error } = await supabase
       .from("user_credits")
       .select("credits_remaining, credits_used")
       .eq("user_id", user.id)
       .single();
 
-    if (!fresh || fresh.credits_remaining < amount) return false;
+    // If table is unreachable mid-session, fail open
+    if (error || !fresh) return true;
+
+    if (fresh.credits_remaining < amount) return false;
 
     const newRemaining = fresh.credits_remaining - amount;
     const newUsed = fresh.credits_used + amount;
 
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("user_credits")
       .update({
         credits_remaining: newRemaining,
@@ -91,7 +112,7 @@ export function createCreditsState() {
       })
       .eq("user_id", user.id);
 
-    if (error) return false;
+    if (updateError) return false;
 
     await supabase.from("credit_transactions").insert({
       user_id: user.id,
@@ -109,7 +130,7 @@ export function createCreditsState() {
     setCredits(newRemaining);
     setCreditsUsed(newUsed);
     return true;
-  }, [user?.id]);
+  }, [user?.id, creditsUnavailable]);
 
   return {
     credits,
