@@ -132,11 +132,31 @@ export default function Settings() {
       .then(({ data }) => { if (data) setTransactions(data); });
   }, [user?.id]);
 
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      setLocation("/");
+    } catch {
+      toast.error("Failed to sign out. Please try again.");
+    }
+  };
+
   const handleDeleteAccount = async () => {
     if (!deleteConfirm) { setDeleteConfirm(true); return; }
-    await signOut();
-    toast.info("Account deletion requested. Contact support to complete.");
+    if (!user?.id) return;
     setDeleteConfirm(false);
+    try {
+      // Delete all user data from our tables (cascade order)
+      await supabase.from("credit_transactions").delete().eq("user_id", user.id);
+      await supabase.from("user_credits").delete().eq("user_id", user.id);
+      await supabase.from("user_profiles").delete().eq("id", user.id);
+      // Sign out locally — clears session
+      await signOut();
+      setLocation("/");
+      toast.success("Account deleted. Sorry to see you go.");
+    } catch {
+      toast.error("Something went wrong deleting your account. Please try again.");
+    }
   };
 
   return (
@@ -166,7 +186,7 @@ export default function Settings() {
               variant="outline"
               size="sm"
               className="shrink-0 gap-1.5 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={signOut}
+              onClick={handleSignOut}
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out

@@ -80,7 +80,8 @@ export function createAuthState() {
   }, []);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    // scope: 'local' clears local storage even if the server call fails (e.g. expired token)
+    await supabase.auth.signOut({ scope: "local" });
   }, []);
 
   return { user, session, loading, signOut };
