@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useLocation } from "wouter";
 import { Hexagon, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/hooks/use-auth";
 import { Moon, Sun } from "lucide-react";
 
 function GoogleIcon() {
@@ -22,6 +23,7 @@ type Mode = "login" | "signup" | "reset";
 export default function Login() {
   const [, setLocation] = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
+  const { user } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,6 +32,11 @@ export default function Login() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  // Auto-redirect whenever auth state reports a logged-in user
+  useEffect(() => {
+    if (user) setLocation("/");
+  }, [user, setLocation]);
 
   const clear = () => { setError(null); setInfo(null); };
 
@@ -62,7 +69,7 @@ export default function Login() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        setLocation("/");
+        // Navigation handled by the useEffect above when user state updates
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
