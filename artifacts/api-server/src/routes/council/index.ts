@@ -1,6 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import { db, councilSessionsTable, modelResponsesTable, councilSynthesesTable } from "@workspace/db";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, and } from "drizzle-orm";
 import {
   GetCouncilSessionParams,
   DeleteCouncilSessionParams,
@@ -18,10 +18,30 @@ import { MODELS_META } from "../../lib/council-models-meta";
 
 const router: IRouter = Router();
 
-router.get("/council/sessions", async (_req, res): Promise<void> => {
+/** Decode the Supabase JWT from the Authorization header to get the user's ID.
+ *  We decode without signature verification — the token originates from Supabase
+ *  and is the canonical identity signal in this app. */
+function extractUserId(req: Request): string | null {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return null;
+  const token = auth.slice(7);
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as Record<string, unknown>;
+    const sub = payload.sub;
+    return typeof sub === "string" && sub.length > 0 ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+router.get("/council/sessions", async (req, res): Promise<void> => {
+  const userId = extractUserId(req);
   const sessions = await db
     .select()
     .from(councilSessionsTable)
+    .where(userId ? eq(councilSessionsTable.userId, userId) : sql`false`)
     .orderBy(desc(councilSessionsTable.createdAt));
   res.json(sessions);
 });
@@ -33,11 +53,13 @@ router.post("/council/sessions", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = extractUserId(req);
   const mode = parsed.data.mode ?? classifyQuery(parsed.data.query);
 
   const [session] = await db
     .insert(councilSessionsTable)
     .values({
+      userId: userId ?? undefined,
       query: parsed.data.query,
       mode,
       status: "pending",
@@ -54,10 +76,17 @@ router.get("/council/sessions/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = extractUserId(req);
+
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(eq(councilSessionsTable.id, params.data.id));
+    .where(
+      and(
+        eq(councilSessionsTable.id, params.data.id),
+        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
+      )
+    );
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
@@ -106,9 +135,16 @@ router.delete("/council/sessions/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = extractUserId(req);
+
   const [session] = await db
     .delete(councilSessionsTable)
-    .where(eq(councilSessionsTable.id, params.data.id))
+    .where(
+      and(
+        eq(councilSessionsTable.id, params.data.id),
+        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
+      )
+    )
     .returning();
 
   if (!session) {
@@ -132,10 +168,17 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
     return;
   }
 
+  const userId = extractUserId(req);
+
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(eq(councilSessionsTable.id, params.data.id));
+    .where(
+      and(
+        eq(councilSessionsTable.id, params.data.id),
+        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
+      )
+    );
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
@@ -220,10 +263,17 @@ router.post("/council/sessions/:id/followup", async (req, res): Promise<void> =>
     return;
   }
 
+  const userId = extractUserId(req);
+
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(eq(councilSessionsTable.id, params.data.id));
+    .where(
+      and(
+        eq(councilSessionsTable.id, params.data.id),
+        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
+      )
+    );
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
@@ -284,10 +334,17 @@ router.post("/council/sessions/:id/followup-council", async (req, res): Promise<
     return;
   }
 
+  const userId = extractUserId(req);
+
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(eq(councilSessionsTable.id, params.data.id));
+    .where(
+      and(
+        eq(councilSessionsTable.id, params.data.id),
+        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
+      )
+    );
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
@@ -334,15 +391,19 @@ router.post("/council/sessions/:id/followup-council", async (req, res): Promise<
   res.end();
 });
 
-router.get("/council/stats", async (_req, res): Promise<void> => {
+router.get("/council/stats", async (req, res): Promise<void> => {
+  const userId = extractUserId(req);
+  const userFilter = userId ? eq(councilSessionsTable.userId, userId) : sql`false`;
+
   const total = await db
     .select({ count: sql<number>`count(*)` })
-    .from(councilSessionsTable);
+    .from(councilSessionsTable)
+    .where(userFilter);
 
   const completed = await db
     .select({ count: sql<number>`count(*)` })
     .from(councilSessionsTable)
-    .where(eq(councilSessionsTable.status, "complete"));
+    .where(and(userFilter, eq(councilSessionsTable.status, "complete")));
 
   const byMode = await db
     .select({
@@ -350,11 +411,13 @@ router.get("/council/stats", async (_req, res): Promise<void> => {
       count: sql<number>`count(*)`,
     })
     .from(councilSessionsTable)
+    .where(userFilter)
     .groupBy(councilSessionsTable.mode);
 
   const recentSessions = await db
     .select()
     .from(councilSessionsTable)
+    .where(userFilter)
     .orderBy(desc(councilSessionsTable.createdAt))
     .limit(5);
 

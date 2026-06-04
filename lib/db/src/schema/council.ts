@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const councilSessionsTable = pgTable("council_sessions", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   query: text("query").notNull(),
   mode: text("mode").notNull().default("strategic_decision"),
   status: text("status").notNull().default("pending"),

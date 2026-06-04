@@ -1,11 +1,14 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth, AuthContext, createAuthState } from "@/hooks/use-auth";
 import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
 import { CreditsGateModal } from "@/components/council/CreditsGateModal";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { supabase } from "@/lib/supabase";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import History from "@/pages/History";
@@ -15,6 +18,13 @@ import Pricing from "@/pages/Pricing";
 import Login from "@/pages/Login";
 import AuthCallback from "@/pages/AuthCallback";
 import { Hexagon } from "lucide-react";
+
+// Wire the Supabase access token into every API request so the server
+// can identify the user and scope data correctly.
+setAuthTokenGetter(async () => {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +43,21 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
 function AuthProvider({ children }: { children: React.ReactNode }) {
   const auth = createAuthState();
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+}
+
+/** Clears the entire TanStack Query cache whenever the user logs out so the
+ *  next user starts completely fresh with no cached data from the previous session. */
+function QueryCacheClearer() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!user) {
+      qc.clear();
+    }
+  }, [user, qc]);
+
+  return null;
 }
 
 function CreditsProvider({ children }: { children: React.ReactNode }) {
@@ -96,6 +121,7 @@ function App() {
       <TooltipProvider>
         <ThemeProvider>
           <AuthProvider>
+            <QueryCacheClearer />
             <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
               <Router />
             </WouterRouter>
