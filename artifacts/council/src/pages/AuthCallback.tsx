@@ -1,44 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/hooks/use-auth";
 import { Hexagon, AlertCircle } from "lucide-react";
 
 export default function AuthCallback() {
   const [, setLocation] = useLocation();
-  const ran = useRef(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { user } = useAuth();
+  const [timedOut, setTimedOut] = useState(false);
 
+  // Redirect as soon as Supabase sets the user (via detectSessionInUrl auto-exchange)
   useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
+    if (user) setLocation("/");
+  }, [user, setLocation]);
 
-    const code = new URLSearchParams(window.location.search).get("code");
+  // Fallback: if no user after 8 seconds, something went wrong
+  useEffect(() => {
+    const t = setTimeout(() => setTimedOut(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
 
-    if (!code) {
-      // No code in URL — probably navigated here directly; go home
-      setLocation("/");
-      return;
-    }
-
-    supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) {
-        console.error("[AuthCallback] exchangeCodeForSession failed:", error.message);
-        setErrorMsg(error.message);
-        setTimeout(() => setLocation("/"), 3000);
-      } else {
-        // Session stored successfully — navigate without a full page reload
-        setLocation("/");
-      }
-    });
-  }, [setLocation]);
-
-  if (errorMsg) {
+  if (timedOut && !user) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 font-sans text-center px-4">
-        <AlertCircle className="h-8 w-8 text-destructive" />
-        <p className="text-sm font-medium text-foreground">Sign-in failed</p>
-        <p className="text-xs text-muted-foreground max-w-xs">{errorMsg}</p>
-        <p className="text-xs text-muted-foreground">Redirecting to login in 3 seconds…</p>
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 font-sans text-center px-6">
+        <AlertCircle className="h-9 w-9 text-destructive" />
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-foreground">Sign-in failed</p>
+          <p className="text-xs text-muted-foreground max-w-sm">
+            Supabase rejected the OAuth code. Make sure this exact URL is in your Supabase
+            project → Authentication → URL Configuration → Redirect URLs:
+          </p>
+        </div>
+        <code className="text-xs bg-muted border border-border rounded-md px-3 py-2 text-foreground break-all">
+          {window.location.origin}/auth/callback
+        </code>
+        <button
+          onClick={() => setLocation("/")}
+          className="text-xs text-primary hover:underline mt-1"
+        >
+          Back to sign in
+        </button>
       </div>
     );
   }

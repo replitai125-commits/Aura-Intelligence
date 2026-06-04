@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { Hexagon, Loader2, Moon, Sun } from "lucide-react";
+import { Hexagon, Loader2, Moon, Sun, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 function GoogleIcon() {
@@ -23,6 +23,9 @@ export default function Login() {
   const { resolvedTheme, setTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const redirectUrl = `${window.location.origin}/auth/callback`;
 
   useEffect(() => {
     if (user) setLocation("/");
@@ -33,7 +36,7 @@ export default function Login() {
     setLoading(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: redirectUrl },
     });
     if (error) {
       setError(error.message);
@@ -41,9 +44,14 @@ export default function Login() {
     }
   };
 
+  const handleCopy = () => {
+    navigator.clipboard.writeText(redirectUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-      {/* Minimal header */}
       <header className="w-full border-b border-border bg-card/80 backdrop-blur-md">
         <div className="max-w-screen-xl mx-auto flex h-14 items-center justify-between px-4 md:px-6">
           <div className="flex items-center gap-2.5">
@@ -53,8 +61,7 @@ export default function Login() {
             <span className="font-semibold text-sm tracking-tight">Council</span>
           </div>
           <Button
-            variant="ghost"
-            size="icon"
+            variant="ghost" size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-foreground"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           >
@@ -63,10 +70,8 @@ export default function Login() {
         </div>
       </header>
 
-      {/* Center card */}
       <main className="flex-1 flex items-center justify-center px-4">
         <div className="w-full max-w-sm space-y-6">
-          {/* Brand */}
           <div className="text-center space-y-2">
             <div className="flex items-center justify-center mb-4">
               <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20">
@@ -79,8 +84,7 @@ export default function Login() {
             </p>
           </div>
 
-          {/* Sign-in card */}
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+          <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-4">
             <Button
               type="button"
               variant="outline"
@@ -88,22 +92,35 @@ export default function Login() {
               onClick={handleGoogle}
               disabled={loading}
             >
-              {loading
-                ? <Loader2 className="h-4 w-4 animate-spin" />
-                : <GoogleIcon />}
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
               Continue with Google
             </Button>
 
             {error && (
-              <p className="mt-3 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2 text-center">
+              <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2 text-center">
                 {error}
               </p>
             )}
-          </div>
 
-          <p className="text-center text-xs text-muted-foreground">
-            By continuing you agree to our terms of service.
-          </p>
+            {/* Redirect URL hint — helps user confirm what to add to Supabase */}
+            <div className="pt-1 space-y-1.5 border-t border-border/50">
+              <p className="text-[11px] text-muted-foreground text-center">
+                Make sure this URL is in Supabase → Auth → Redirect URLs
+              </p>
+              <div className="flex items-center gap-2 bg-muted/50 border border-border/60 rounded-md px-3 py-2">
+                <code className="text-[10px] text-muted-foreground flex-1 break-all leading-relaxed">
+                  {redirectUrl}
+                </code>
+                <button
+                  onClick={handleCopy}
+                  className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                  title="Copy"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </main>
     </div>
