@@ -45,12 +45,22 @@ export default function Home() {
   const { credits, deductCredits, showGateModal } = useCredits();
 
   const handleQuerySubmit = async (query: string) => {
-    const ok = await deductCredits(5, "query_full");
-    if (!ok) { showGateModal(); return; }
-    createSession.mutate(
-      { data: { query } },
-      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
-    );
+    console.log("[Council] handleQuerySubmit called, credits=", credits, "user=", !!user);
+    try {
+      const ok = await deductCredits(5, "query_full");
+      console.log("[Council] deductCredits returned:", ok);
+      if (!ok) { showGateModal(); return; }
+      console.log("[Council] calling createSession.mutate");
+      createSession.mutate(
+        { data: { query } },
+        {
+          onSuccess: (s) => { console.log("[Council] session created:", s.id); setLocation(`/session/${s.id}`); },
+          onError: (e) => { console.error("[Council] createSession error:", e); },
+        }
+      );
+    } catch (err) {
+      console.error("[Council] handleQuerySubmit threw:", err);
+    }
   };
 
   // Show only last 2 recent sessions on dashboard
