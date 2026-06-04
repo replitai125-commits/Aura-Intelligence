@@ -100,7 +100,7 @@ async function runOpenAIModel(
   let fullResponse = "";
   const stream = await openai.chat.completions.create({
     model: model.model,
-    max_completion_tokens: 1200,
+    max_completion_tokens: 700,
     messages: [
       { role: "system", content: model.systemPrompt },
       { role: "user", content: userContent },
@@ -318,14 +318,19 @@ export async function runCouncilAnalysis(
 
     const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`;
     const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
-
-    // Extract assumptions in parallel with DB write
-    const assumptions = await extractAssumptions(fullResponse, query);
     const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
 
-    sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
-    await onModelDone(modelIndex, fullResponse, assumptions, confidence);
+    // Set response immediately so synthesis can start as soon as all 3 stream
     modelResponses[modelIndex] = { label: model.label, response: fullResponse };
+
+    // Extract assumptions in background — don't block synthesis on it
+    extractAssumptions(fullResponse, query).then(async (assumptions) => {
+      sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
+      await onModelDone(modelIndex, fullResponse, assumptions, confidence);
+    }).catch(() => {
+      sendEvent({ type: "model_done", modelIndex, assumptions: [], confidence });
+      onModelDone(modelIndex, fullResponse, [], confidence).catch(() => {});
+    });
   });
 
   await Promise.all(modelPromises);
@@ -336,7 +341,7 @@ export async function runCouncilAnalysis(
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
     model: "gpt-5.4",
-    max_completion_tokens: 3000,
+    max_completion_tokens: 2000,
     messages: [
       {
         role: "user",
