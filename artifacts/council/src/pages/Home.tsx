@@ -45,22 +45,16 @@ export default function Home() {
   const { credits, deductCredits, showGateModal } = useCredits();
 
   const handleQuerySubmit = async (query: string) => {
-    console.log("[Council] handleQuerySubmit called, credits=", credits);
-    try {
-      const ok = await deductCredits(5, "query_full");
-      console.log("[Council] deductCredits returned:", ok);
-      if (!ok) { showGateModal(); return; }
-      console.log("[Council] calling createSession.mutate");
-      createSession.mutate(
-        { data: { query } },
-        {
-          onSuccess: (s) => { console.log("[Council] session created:", s.id); setLocation(`/session/${s.id}`); },
-          onError: (e) => { console.error("[Council] createSession error:", e); },
-        }
-      );
-    } catch (err) {
-      console.error("[Council] handleQuerySubmit threw:", err);
-    }
+    // Race deductCredits against a 4s timeout — credits must never block a query
+    const ok = await Promise.race([
+      deductCredits(5, "query_full"),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 4000)),
+    ]);
+    if (!ok) { showGateModal(); return; }
+    createSession.mutate(
+      { data: { query } },
+      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
+    );
   };
 
   // Show only last 2 recent sessions on dashboard
