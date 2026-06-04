@@ -81,15 +81,22 @@ router.get("/council/sessions/:id", async (req, res): Promise<void> => {
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(
-      and(
-        eq(councilSessionsTable.id, params.data.id),
-        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
-      )
-    );
+    .where(eq(councilSessionsTable.id, params.data.id));
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  // Ownership: reject if session belongs to a different user
+  if (session.userId && userId && session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  // Require auth to view unclaimed sessions
+  if (!session.userId && !userId) {
+    res.status(403).json({ error: "Authentication required" });
     return;
   }
 

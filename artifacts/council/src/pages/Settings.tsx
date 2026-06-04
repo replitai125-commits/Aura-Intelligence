@@ -103,15 +103,15 @@ const ACTION_LABELS: Record<string, string> = {
 
 const MODEL_ROLES = [
   { label: "Analyst", model: "gpt-4.1", provider: "OpenAI", description: "Evidence-based, logical, precise" },
-  { label: "Strategist", model: "claude-sonnet-4-5", provider: "Anthropic", description: "Second-order thinking, trade-offs" },
-  { label: "Synthesizer", model: "gemini-1.5-pro", provider: "Google", description: "Cross-domain insights, creative alternatives" },
+  { label: "Strategist", model: "gpt-4o", provider: "OpenAI", description: "Second-order thinking, trade-offs" },
+  { label: "Synthesizer", model: "gpt-4.5", provider: "OpenAI", description: "Cross-domain insights, creative alternatives" },
   { label: "Chair", model: "gpt-5.4", provider: "OpenAI", description: "Reads all outputs, produces synthesis" },
 ];
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const { credits, creditsUsed, plan } = useCredits();
+  const { credits, creditsUsed, plan, creditsUnavailable } = useCredits();
   const [, setLocation] = useLocation();
   const [emailDigest, setEmailDigest] = useState(false);
   const [weeklyDigest, setWeeklyDigest] = useState(false);
@@ -225,13 +225,18 @@ export default function Settings() {
           <Row label="Credits remaining" description="Available for Council queries">
             <span className={cn(
               "text-sm font-bold",
-              (credits ?? 0) > 10 ? "text-success" : (credits ?? 0) >= 3 ? "text-warning" : "text-destructive"
+              creditsUnavailable ? "text-muted-foreground"
+              : (credits ?? 0) > 10 ? "text-success"
+              : (credits ?? 0) >= 3 ? "text-warning"
+              : "text-destructive"
             )}>
-              {credits ?? "—"}
+              {creditsUnavailable ? "—" : (credits ?? "—")}
             </span>
           </Row>
           <Row label="Credits used" description="Total credits consumed">
-            <span className="text-sm font-mono text-muted-foreground">{creditsUsed}</span>
+            <span className="text-sm font-mono text-muted-foreground">
+              {creditsUnavailable ? "—" : creditsUsed}
+            </span>
           </Row>
 
           {/* Transactions */}
@@ -300,7 +305,7 @@ export default function Settings() {
           <Row label="Version" description="Current release"><span className="font-mono text-xs text-muted-foreground">1.0.0</span></Row>
           <Row label="Architecture" description="How Council works"><span className="text-xs text-muted-foreground">3 models → synthesis</span></Row>
           <div className="px-6 py-4 bg-card">
-            <p className="text-xs text-muted-foreground">Council uses GPT-4.1, Claude Sonnet, Gemini 1.5 Pro, and GPT-5.4 in parallel to analyze your queries and synthesize a decision-ready response.</p>
+            <p className="text-xs text-muted-foreground">Council runs GPT-4.1, GPT-4o, and GPT-4.5 in parallel as independent experts, then GPT-5.4 synthesizes their responses into a decision-ready analysis.</p>
           </div>
         </Section>
       </div>

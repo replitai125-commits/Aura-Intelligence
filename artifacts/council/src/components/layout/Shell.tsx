@@ -13,9 +13,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 
-function CreditsPill({ credits }: { credits: number | null }) {
+function CreditsPill({ credits, unavailable }: { credits: number | null; unavailable: boolean }) {
   const [, setLocation] = useLocation();
-  if (credits === null) return null;
+  if (credits === null || unavailable) return null;
   const color =
     credits > 10 ? "text-success border-success/30 bg-success/10"
     : credits >= 3 ? "text-warning border-warning/30 bg-warning/10"
@@ -82,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { resolvedTheme } = useTheme();
   const { user } = useAuth();
-  const { credits } = useCredits();
+  const { credits, creditsUnavailable } = useCredits();
   const { data: sessions } = useListCouncilSessions();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -166,7 +166,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Bottom section */}
       <div className="px-3 pb-4 pt-3 border-t border-border/60 space-y-3">
         {/* Credits pill */}
-        <CreditsPill credits={credits} />
+        <CreditsPill credits={credits} unavailable={creditsUnavailable} />
 
         {/* Icon row */}
         <div className="flex items-center justify-between relative">

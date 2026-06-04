@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
@@ -45,17 +45,31 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
-/** Clears the entire TanStack Query cache whenever the user logs out so the
- *  next user starts completely fresh with no cached data from the previous session. */
+/** Manages query cache across auth state transitions:
+ *  - Clears entirely on logout (user → null)
+ *  - Invalidates all queries when a new user signs in so stale data never leaks between accounts */
 function QueryCacheClearer() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const prevUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!user) {
+    const prevId = prevUserIdRef.current;
+    const nextId = user?.id ?? null;
+
+    if (!nextId) {
+      // Logged out — wipe everything
       qc.clear();
+    } else if (prevId && prevId !== nextId) {
+      // Switched accounts — wipe and refetch fresh
+      qc.clear();
+    } else if (!prevId && nextId) {
+      // Freshly logged in — invalidate to force a refetch with the new token
+      qc.invalidateQueries();
     }
-  }, [user, qc]);
+
+    prevUserIdRef.current = nextId;
+  }, [user?.id, qc]);
 
   return null;
 }

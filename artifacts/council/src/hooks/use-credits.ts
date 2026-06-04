@@ -7,6 +7,7 @@ interface CreditsContextValue {
   creditsUsed: number;
   plan: string;
   loading: boolean;
+  creditsUnavailable: boolean;
   deductCredits: (amount: number, actionType?: string) => Promise<boolean>;
   refreshCredits: () => Promise<void>;
   showGateModal: () => void;
@@ -19,6 +20,7 @@ export const CreditsContext = createContext<CreditsContextValue>({
   creditsUsed: 0,
   plan: "free",
   loading: false,
+  creditsUnavailable: false,
   deductCredits: async () => true,
   refreshCredits: async () => {},
   showGateModal: () => {},
@@ -137,6 +139,7 @@ export function createCreditsState() {
     creditsUsed,
     plan,
     loading,
+    creditsUnavailable,
     deductCredits,
     refreshCredits: fetchCredits,
     showGateModal: () => setGateModalOpen(true),
