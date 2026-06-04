@@ -56,7 +56,7 @@ export function CreditsGateModal() {
 
         {/* Footer note */}
         <p className="text-center text-xs text-muted-foreground">
-          Each Council analysis costs 3 credits · Follow-ups cost 1 credit
+          Full Council analysis costs 5 credits · Follow-ups cost 1 credit
         </p>
       </div>
     </div>

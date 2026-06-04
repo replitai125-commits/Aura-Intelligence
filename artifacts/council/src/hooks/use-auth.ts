@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
@@ -20,6 +20,41 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+async function provisionNewUser(user: User) {
+  const { data: existing } = await supabase
+    .from("user_profiles")
+    .select("id")
+    .eq("id", user.id)
+    .single();
+
+  if (existing) return;
+
+  await supabase.from("user_profiles").insert({
+    id: user.id,
+    email: user.email ?? null,
+    full_name: (user.user_metadata?.full_name as string) ?? null,
+    avatar_url: (user.user_metadata?.avatar_url as string) ?? null,
+    created_at: new Date().toISOString(),
+  });
+
+  await supabase.from("user_credits").insert({
+    user_id: user.id,
+    credits_remaining: 5,
+    credits_used: 0,
+    plan_type: "free",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+
+  await supabase.from("credit_transactions").insert({
+    user_id: user.id,
+    action_type: "signup_bonus",
+    credits_changed: 5,
+    description: "Welcome bonus — 5 free credits",
+    created_at: new Date().toISOString(),
+  });
+}
+
 export function createAuthState() {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -32,18 +67,21 @@ export function createAuthState() {
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      if ((event === "SIGNED_IN") && session?.user) {
+        await provisionNewUser(session.user);
+      }
     });
 
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-  };
+  }, []);
 
   return { user, session, loading, signOut };
 }

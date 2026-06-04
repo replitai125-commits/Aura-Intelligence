@@ -226,7 +226,7 @@ export function FollowUpCouncil({
     const question = pendingQuestion.trim();
     if (!question || isStreaming || rounds.length >= MAX_ROUNDS) return;
 
-    const ok = await deductCredits(1);
+    const ok = await deductCredits(1, "query_followup");
     if (!ok) { showGateModal(); return; }
 
     const roundIndex = rounds.length;

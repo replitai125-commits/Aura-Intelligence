@@ -42,10 +42,10 @@ export default function Home() {
   const { data: sessions, isLoading: sessionsLoading } = useListCouncilSessions();
   const createSession = useCreateCouncilSession();
 
-  const { deductCredits, showGateModal } = useCredits();
+  const { credits, deductCredits, showGateModal } = useCredits();
 
   const handleQuerySubmit = async (query: string) => {
-    const ok = await deductCredits(3);
+    const ok = await deductCredits(5, "query_full");
     if (!ok) { showGateModal(); return; }
     createSession.mutate(
       { data: { query } },
@@ -53,7 +53,8 @@ export default function Home() {
     );
   };
 
-  const recentSessions = sessions?.slice(0, 6) ?? [];
+  // Show only last 2 recent sessions on dashboard
+  const recentSessions = sessions?.slice(0, 2) ?? [];
 
   return (
     <Shell>
@@ -95,6 +96,26 @@ export default function Home() {
             </motion.div>
           )}
 
+          {/* Credit indicator */}
+          {credits !== null && (
+            <motion.div variants={staggerItem}>
+              <button
+                onClick={() => setLocation("/pricing")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-opacity hover:opacity-80",
+                  credits === 0
+                    ? "border-destructive/30 bg-destructive/10 text-destructive"
+                    : credits <= 3
+                    ? "border-warning/30 bg-warning/10 text-warning"
+                    : "border-primary/20 bg-primary/5 text-primary"
+                )}
+              >
+                <Zap className="h-3 w-3" />
+                {credits} credit{credits !== 1 ? "s" : ""} remaining
+              </button>
+            </motion.div>
+          )}
+
           {/* Query input */}
           <motion.div variants={staggerItem} className="w-full max-w-2xl">
             <QueryInput
@@ -128,7 +149,7 @@ export default function Home() {
           ))}
         </motion.div>
 
-        {/* Recent Sessions */}
+        {/* Recent Sessions — last 2 only */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -139,7 +160,7 @@ export default function Home() {
               <Clock className="h-4 w-4 text-muted-foreground" />
               <h2 className="text-sm font-semibold text-foreground">Recent Sessions</h2>
             </div>
-            {recentSessions.length > 0 && (
+            {(sessions?.length ?? 0) > 0 && (
               <button
                 onClick={() => setLocation("/history")}
                 className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
@@ -150,8 +171,8 @@ export default function Home() {
           </div>
 
           {sessionsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {[1, 2, 3].map((i) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[1, 2].map((i) => (
                 <div key={i} className="h-20 rounded-xl border border-border bg-card animate-pulse" />
               ))}
             </div>
@@ -164,7 +185,7 @@ export default function Home() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {recentSessions.map((session) => (
                 <button
                   key={session.id}

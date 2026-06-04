@@ -1,0 +1,204 @@
+I need you to rebuild the entire authentication, navigation, user credit system, and settings from scratch. Do NOT touch any existing AI model logic, API call architecture, query processing, or output rendering. Only work on what is listed below.
+
+Here is everything to build:
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 1 — SUPABASE AUTH (Google OAuth + Email)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Remove all existing broken auth code completely.
+
+2. Create a clean login/signup page with:
+   - "Continue with Google" button at the top (styled to match dark theme, white Google logo, dark button)
+   - A divider line with "or" in the middle
+   - Email + Password fields below
+   - "Sign In" and "Sign Up" toggle
+   - No extra steps after Google login — redirect straight to dashboard
+
+3. Google OAuth implementation:
+   - Use supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/auth/callback' } })
+   - Create a dedicated /auth/callback route that calls supabase.auth.exchangeCodeForSession() then redirects to /dashboard
+   - On app load, check supabase.auth.getSession() — if session exists go to dashboard, if not go to login page
+   - Use supabase.auth.onAuthStateChange() listener to handle session changes globally
+
+4. After any successful login (Google or email), create the user's record in the database if it doesn't exist yet (see Part 2 for the table structure).
+
+5. The Supabase URL and anon key are already in environment variables as VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 2 — SUPABASE DATABASE TABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create these tables in Supabase using the Supabase client (or provide the SQL I can run in Supabase SQL editor):
+
+Table: user_profiles
+- id (uuid, primary key, references auth.users)
+- email (text)
+- full_name (text)
+- avatar_url (text)
+- created_at (timestamp)
+
+Table: user_credits
+- id (uuid, primary key)
+- user_id (uuid, references auth.users)
+- credits_remaining (integer, default 5)
+- credits_used (integer, default 0)
+- plan_type (text, default 'free') — values: free, starter, popular, power
+- created_at (timestamp)
+- updated_at (timestamp)
+
+Table: credit_transactions
+- id (uuid, primary key)
+- user_id (uuid, references auth.users)
+- action_type (text) — values: signup_bonus, query_full, query_followup, purchase, referral
+- credits_changed (integer) — negative for deductions, positive for additions
+- description (text)
+- created_at (timestamp)
+
+When a new user signs up for the first time, automatically insert:
+- A row in user_profiles with their data
+- A row in user_credits with credits_remaining = 5, plan_type = 'free'
+- A row in credit_transactions with action_type = 'signup_bonus', credits_changed = +5
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 3 — CREDIT SYSTEM LOGIC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Every time a user runs a full Council query: deduct 5 credits from user_credits, insert a row in credit_transactions with action_type = 'query_full', credits_changed = -5.
+
+2. Every time a user submits a follow-up question: deduct 1 credit, insert credit_transactions row with action_type = 'query_followup', credits_changed = -1.
+
+3. Before running ANY query or follow-up, check credits_remaining:
+   - If credits_remaining >= required amount: allow and deduct
+   - If credits_remaining < required amount: do NOT run the query. Instead show a modal/popup with:
+     * Title: "You've used all your credits"
+     * Text: "Upgrade your plan to keep going"
+     * Button: "See Plans" that navigates to /pricing
+     * Button: "Maybe later" that closes the modal
+
+4. Always check credits in real-time from Supabase before each query — never cache the credit count locally.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 4 — SIDEBAR NAVIGATION (3-icon menu like modern AI tools)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Replace the existing top navigation with a left sidebar. The sidebar should have:
+
+TOP SECTION (icons with labels on hover/expand):
+- Council logo/icon at the very top
+- "New Session" button (prominent, with + icon)
+- History section showing last 5 sessions as clickable items (show question truncated to 40 chars + date). Clicking opens that session.
+
+BOTTOM SECTION (icon buttons):
+- Profile icon → opens profile dropdown showing name, email, avatar, "Sign Out" button
+- Plans icon (credit card icon) → navigates to /pricing
+- Settings icon (gear icon) → navigates to /settings
+
+CREDIT DISPLAY:
+- Show remaining credits in the sidebar bottom area: a small pill showing "5 credits" with a lightning bolt icon
+- Color: green if >10 credits, amber if 3-10, red if <3
+- Clicking it navigates to /pricing
+
+The sidebar should be collapsible on mobile (hamburger menu).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 5 — DASHBOARD (home page after login)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Keep the existing homepage layout and input area exactly as it is. Only add/change:
+
+1. Show only the last 2 recent sessions in the "Recent Sessions" section (not more).
+
+2. Show a small credit indicator near the top: "5 credits remaining" — clicking it goes to /pricing.
+
+3. If the user has 0 credits and tries to type in the input, show the upgrade modal immediately before they can submit.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 6 — PRICING PAGE (/pricing)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create a /pricing page with the following three credit packs. Style it dark, clean, matching the existing theme:
+
+FREE (current plan for new users):
+- 5 credits included on signup
+- 1 full Council query
+- No follow-ups
+- Swift Council only
+
+STARTER — ₹399:
+- 50 credits
+- 10 full Council queries
+- Follow-up conversations (1 credit each)
+- Full Council + Swift Council
+- Session history
+- Credits never expire
+
+POPULAR (highlight this as "Most Popular") — ₹799:
+- 120 credits
+- 24 full Council queries
+- Everything in Starter
+- Elite Council access (when built)
+- Priority processing
+- All query modes
+
+POWER — ₹1,999:
+- 350 credits
+- 70 full Council queries
+- Everything in Popular
+- Decision Journal
+- Export sessions
+- Early access to new features
+
+Under each paid plan show a "Buy Now" button. For now these buttons should show a toast message: "Payment coming soon — we'll notify you when ready." (We will add Razorpay in the next step.)
+
+Show the user's current plan and credits remaining at the top of the pricing page: "You are on the Free plan · 5 credits remaining"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PART 7 — SETTINGS PAGE (/settings)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Rebuild the settings page with these sections:
+
+SECTION: Account
+- Show profile photo (from Google if available), name, email — all read-only
+- "Sign Out" button
+
+SECTION: Appearance
+- Theme toggle: Light / Dark / System (already exists — keep it)
+
+SECTION: AI Models (read-only display, no editing)
+- Analyst: GPT-4.1 (OpenAI)
+- Strategist: Claude Sonnet (Anthropic)
+- Synthesizer: Gemini 1.5 Pro (Google)
+- Chair: GPT-5.4 (OpenAI)
+- Small label: "Model selection is automatic and optimized for quality"
+
+SECTION: Usage & Credits
+- Show: Plan type, credits remaining, credits used total
+- Show last 5 credit transactions from credit_transactions table (action, credits changed, date)
+- "Buy more credits" button → goes to /pricing
+
+SECTION: Notifications (UI only, no backend needed yet)
+- Toggle: "Email me when a session is ready" (off by default)
+- Toggle: "Weekly decision digest" (off by default)
+
+SECTION: Data & Privacy
+- "Export my data" button (shows toast: "Coming soon")
+- "Delete my account" button (shows confirmation dialog, then signs out and deletes auth user)
+
+SECTION: About
+- Version: 1.0.0
+- Architecture: 3 models → synthesis
+- A small text: "Council uses GPT-4.1, Claude Sonnet, Gemini 1.5 Pro, and GPT-5.4 in parallel"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+- Do NOT change any existing AI query logic, model API calls, prompt engineering, or output rendering
+- Do NOT change the results page layout or the Council output sections
+- Do NOT change any existing styles or color variables — match everything to the existing dark theme
+- Use the existing Supabase client already set up in the project
+- All new pages must use the same sidebar navigation
+- Show me every file you created or changed with the exact changes made
+- If any step requires SQL to be run in Supabase dashboard, provide the exact SQL separately at the end

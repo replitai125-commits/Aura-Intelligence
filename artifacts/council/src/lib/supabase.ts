@@ -9,11 +9,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    // Let Supabase auto-process any ?code= or #access_token in the URL.
-    // The redirectTo in signInWithOAuth points to the app root so Supabase
-    // uses its own Site URL (always allowlisted) rather than a custom callback
-    // path that may not be in the project's redirect allowlist.
-    detectSessionInUrl: true,
+    detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
   },
