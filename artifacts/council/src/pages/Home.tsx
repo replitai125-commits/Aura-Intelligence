@@ -45,7 +45,7 @@ export default function Home() {
   const { credits, deductCredits, showGateModal } = useCredits();
 
   const handleQuerySubmit = async (query: string) => {
-    console.log("[Council] handleQuerySubmit called, credits=", credits, "user=", !!user);
+    console.log("[Council] handleQuerySubmit called, credits=", credits);
     try {
       const ok = await deductCredits(5, "query_full");
       console.log("[Council] deductCredits returned:", ok);
