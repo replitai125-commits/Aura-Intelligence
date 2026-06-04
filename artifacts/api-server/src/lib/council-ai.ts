@@ -30,16 +30,16 @@ const MODELS: ModelConfig[] = [
   {
     name: "strategist",
     label: "Strategist",
-    model: "claude-sonnet-4-5",
-    provider: "anthropic",
+    model: "gpt-4o",
+    provider: "openai",
     systemPrompt:
       "You are a senior strategic advisor with expertise in decision-making under uncertainty. You focus on second-order effects, hidden trade-offs, stakeholder dynamics, timing, and long-term consequences. You surface assumptions others miss and challenge the framing of questions when warranted. Be direct and opinionated — a good strategist doesn't hedge everything.",
   },
   {
     name: "synthesizer",
     label: "Synthesizer",
-    model: "gemini-1.5-pro",
-    provider: "google",
+    model: "gpt-4.5",
+    provider: "openai",
     systemPrompt:
       "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted and bring in cross-domain insights the other models might miss. Be specific and concrete — avoid vague generalities.",
   },
