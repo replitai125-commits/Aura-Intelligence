@@ -44,13 +44,11 @@ export default function Home() {
 
   const { credits, deductCredits, showGateModal } = useCredits();
 
-  const handleQuerySubmit = async (query: string) => {
-    // Race deductCredits against a 4s timeout — credits must never block a query
-    const ok = await Promise.race([
-      deductCredits(5, "query_full"),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 4000)),
-    ]);
-    if (!ok) { showGateModal(); return; }
+  const handleQuerySubmit = (query: string) => {
+    // Check cached credits synchronously — never block on async Supabase calls
+    if (credits !== null && credits < 5) { showGateModal(); return; }
+    // Fire deduction in background (don't await — Supabase update must not block UX)
+    deductCredits(5, "query_full").catch(() => {});
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }
