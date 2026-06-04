@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
-import { useAuth, AuthContext, createAuthState } from "@/hooks/use-auth";
 import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
 import { CreditsGateModal } from "@/components/council/CreditsGateModal";
 import NotFound from "@/pages/not-found";
@@ -11,9 +10,6 @@ import Home from "@/pages/Home";
 import History from "@/pages/History";
 import Session from "@/pages/Session";
 import Settings from "@/pages/Settings";
-import Login from "@/pages/Login";
-import AuthCallback from "@/pages/AuthCallback";
-import { Hexagon } from "lucide-react";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,11 +25,6 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function AuthProvider({ children }: { children: React.ReactNode }) {
-  const auth = createAuthState();
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
-}
-
 function CreditsProvider({ children }: { children: React.ReactNode }) {
   const credits = createCreditsState();
   return (
@@ -44,44 +35,14 @@ function CreditsProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-function LoadingScreen() {
-  return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="flex items-center gap-3 text-muted-foreground">
-        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 animate-pulse">
-          <Hexagon className="h-4 w-4 text-primary" />
-        </div>
-        <span className="text-sm font-medium">Loading…</span>
-      </div>
-    </div>
-  );
-}
-
-function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return <LoadingScreen />;
-  if (!user) return <Login />;
-  return <>{children}</>;
-}
-
 function Router() {
   return (
     <Switch>
-      {/* Public — must be outside AuthGuard so Google can redirect here */}
-      <Route path="/auth/callback" component={AuthCallback} />
-
-      {/* Protected routes */}
-      <Route>
-        <AuthGuard>
-          <Switch>
-            <Route path="/" component={Home} />
-            <Route path="/history" component={History} />
-            <Route path="/settings" component={Settings} />
-            <Route path="/session/:id" component={Session} />
-            <Route component={NotFound} />
-          </Switch>
-        </AuthGuard>
-      </Route>
+      <Route path="/" component={Home} />
+      <Route path="/history" component={History} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/session/:id" component={Session} />
+      <Route component={NotFound} />
     </Switch>
   );
 }
@@ -91,14 +52,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ThemeProvider>
-          <AuthProvider>
-            <CreditsProvider>
-              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                <Router />
-              </WouterRouter>
-              <Toaster position="top-center" richColors />
-            </CreditsProvider>
-          </AuthProvider>
+          <CreditsProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+            <Toaster position="top-center" richColors />
+          </CreditsProvider>
         </ThemeProvider>
       </TooltipProvider>
     </QueryClientProvider>
