@@ -3,8 +3,10 @@ import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { Hexagon, Loader2, Moon, Sun, Copy, Check } from "lucide-react";
+import { Hexagon, Loader2, Moon, Sun, Eye, EyeOff, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 function GoogleIcon() {
   return (
@@ -17,11 +19,19 @@ function GoogleIcon() {
   );
 }
 
+type Mode = "signin" | "signup" | "confirm";
+
 export default function Login() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+
+  const [mode, setMode] = useState<Mode>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -33,15 +43,40 @@ export default function Login() {
 
   const handleGoogle = async () => {
     setError(null);
-    setLoading(true);
+    setGoogleLoading(true);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: redirectUrl },
     });
     if (error) {
       setError(error.message);
-      setLoading(false);
+      setGoogleLoading(false);
     }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    if (mode === "signup") {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: redirectUrl },
+      });
+      if (error) {
+        setError(error.message);
+      } else {
+        setMode("confirm");
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setError(error.message);
+      }
+    }
+    setLoading(false);
   };
 
   const handleCopy = () => {
@@ -50,28 +85,41 @@ export default function Login() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  if (mode === "confirm") {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+        <Header resolvedTheme={resolvedTheme} setTheme={setTheme} />
+        <main className="flex-1 flex items-center justify-center px-4">
+          <div className="w-full max-w-sm text-center space-y-4">
+            <div className="flex items-center justify-center mb-2">
+              <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20">
+                <Hexagon className="h-7 w-7 text-primary" />
+              </div>
+            </div>
+            <h1 className="text-xl font-bold tracking-tight">Check your email</h1>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>.
+              Click it to activate your account, then come back and sign in.
+            </p>
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => { setMode("signin"); setError(null); }}
+            >
+              Back to sign in
+            </Button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-      <header className="w-full border-b border-border bg-card/80 backdrop-blur-md">
-        <div className="max-w-screen-xl mx-auto flex h-14 items-center justify-between px-4 md:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10 border border-primary/20">
-              <Hexagon className="h-4 w-4 text-primary" />
-            </div>
-            <span className="font-semibold text-sm tracking-tight">Council</span>
-          </div>
-          <Button
-            variant="ghost" size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          >
-            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-        </div>
-      </header>
+      <Header resolvedTheme={resolvedTheme} setTheme={setTheme} />
 
       <main className="flex-1 flex items-center justify-center px-4">
-        <div className="w-full max-w-sm space-y-6">
+        <div className="w-full max-w-sm space-y-5">
           <div className="text-center space-y-2">
             <div className="flex items-center justify-center mb-4">
               <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20">
@@ -85,29 +133,118 @@ export default function Login() {
           </div>
 
           <div className="bg-card border border-border rounded-xl p-6 shadow-sm space-y-4">
+            {/* Mode toggle */}
+            <div className="flex rounded-lg border border-border p-1 gap-1 bg-muted/40">
+              <button
+                type="button"
+                onClick={() => { setMode("signin"); setError(null); }}
+                className={`flex-1 text-sm font-medium py-1.5 rounded-md transition-all ${
+                  mode === "signin"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode("signup"); setError(null); }}
+                className={`flex-1 text-sm font-medium py-1.5 rounded-md transition-all ${
+                  mode === "signup"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Sign up
+              </button>
+            </div>
+
+            {/* Google button */}
             <Button
               type="button"
               variant="outline"
-              className="w-full h-11 gap-3 border-border/80 hover:bg-muted/60 font-medium text-sm"
+              className="w-full h-10 gap-2.5 border-border/80 hover:bg-muted/60 font-medium text-sm"
               onClick={handleGoogle}
-              disabled={loading}
+              disabled={googleLoading || loading}
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+              {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
               Continue with Google
             </Button>
 
-            {error && (
-              <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2 text-center">
-                {error}
-              </p>
-            )}
+            {/* Divider */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-border/60" />
+              <span className="text-[11px] text-muted-foreground uppercase tracking-wide">or</span>
+              <div className="flex-1 h-px bg-border/60" />
+            </div>
 
-            {/* Redirect URL hint — helps user confirm what to add to Supabase */}
+            {/* Email/password form */}
+            <form onSubmit={handleEmailSubmit} className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="email" className="text-xs font-medium text-muted-foreground">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={loading || googleLoading}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="password" className="text-xs font-medium text-muted-foreground">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder={mode === "signup" ? "At least 6 characters" : "Your password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    disabled={loading || googleLoading}
+                    className="h-9 text-sm pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-md px-3 py-2">
+                  {error}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                className="w-full h-9 text-sm font-medium"
+                disabled={loading || googleLoading}
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : mode === "signup" ? (
+                  "Create account"
+                ) : (
+                  "Sign in"
+                )}
+              </Button>
+            </form>
+
+            {/* Redirect URL hint */}
             <div className="pt-1 space-y-1.5 border-t border-border/50">
-              <p className="text-[11px] text-muted-foreground text-center">
-                Make sure this URL is in Supabase → Auth → Redirect URLs
+              <p className="text-[10px] text-muted-foreground text-center">
+                Supabase → Auth → Redirect URLs must include:
               </p>
-              <div className="flex items-center gap-2 bg-muted/50 border border-border/60 rounded-md px-3 py-2">
+              <div className="flex items-center gap-2 bg-muted/50 border border-border/60 rounded-md px-2.5 py-1.5">
                 <code className="text-[10px] text-muted-foreground flex-1 break-all leading-relaxed">
                   {redirectUrl}
                 </code>
@@ -116,7 +253,7 @@ export default function Login() {
                   className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
                   title="Copy"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
@@ -124,5 +261,34 @@ export default function Login() {
         </div>
       </main>
     </div>
+  );
+}
+
+function Header({
+  resolvedTheme,
+  setTheme,
+}: {
+  resolvedTheme: string;
+  setTheme: (t: string) => void;
+}) {
+  return (
+    <header className="w-full border-b border-border bg-card/80 backdrop-blur-md">
+      <div className="max-w-screen-xl mx-auto flex h-14 items-center justify-between px-4 md:px-6">
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10 border border-primary/20">
+            <Hexagon className="h-4 w-4 text-primary" />
+          </div>
+          <span className="font-semibold text-sm tracking-tight">Council</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
+      </div>
+    </header>
   );
 }
