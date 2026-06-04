@@ -170,18 +170,20 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
 
   const userId = extractUserId(req);
 
+  // Find by ID — allow access if userId matches OR if session has no userId (legacy/unclaimed)
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(
-      and(
-        eq(councilSessionsTable.id, params.data.id),
-        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
-      )
-    );
+    .where(eq(councilSessionsTable.id, params.data.id));
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  // Ownership check: reject if session belongs to a different user
+  if (session.userId && userId && session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 
@@ -191,7 +193,8 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
 
   await db
     .update(councilSessionsTable)
-    .set({ status: "processing", updatedAt: new Date() })
+    // Claim the session for the current user if it has no owner yet
+    .set({ status: "processing", updatedAt: new Date(), ...(userId && !session.userId ? { userId } : {}) })
     .where(eq(councilSessionsTable.id, session.id));
 
   const savedModelResponses: Array<{ id: number; modelIndex: number }> = [];
