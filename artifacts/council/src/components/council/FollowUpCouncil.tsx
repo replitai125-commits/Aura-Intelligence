@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Send, Loader2, Brain, Cpu, CheckCircle2, AlertCircle, BookOpen,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useCredits } from "@/hooks/use-credits";
 import { ModelCard } from "./ModelCard";
@@ -260,9 +261,15 @@ export function FollowUpCouncil({
     abortRef.current = new AbortController();
 
     try {
+      const { data: { session: authSession } } = await supabase.auth.getSession();
+      const token = authSession?.access_token;
+
       const response = await fetch(`/api/council/sessions/${sessionId}/followup-council`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           question,
           round: roundIndex + 1,

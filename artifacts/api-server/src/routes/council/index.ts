@@ -278,15 +278,15 @@ router.post("/council/sessions/:id/followup", async (req, res): Promise<void> =>
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(
-      and(
-        eq(councilSessionsTable.id, params.data.id),
-        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
-      )
-    );
+    .where(eq(councilSessionsTable.id, params.data.id));
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  if (session.userId && userId && session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 
@@ -349,15 +349,15 @@ router.post("/council/sessions/:id/followup-council", async (req, res): Promise<
   const [session] = await db
     .select()
     .from(councilSessionsTable)
-    .where(
-      and(
-        eq(councilSessionsTable.id, params.data.id),
-        userId ? eq(councilSessionsTable.userId, userId) : sql`false`
-      )
-    );
+    .where(eq(councilSessionsTable.id, params.data.id));
 
   if (!session) {
     res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  if (session.userId && userId && session.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
     return;
   }
 

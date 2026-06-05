@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import type { CouncilSynthesis } from "@workspace/api-client-react";
+import { supabase } from "@/lib/supabase";
 
 export interface StreamState {
   models: {
@@ -58,9 +59,15 @@ export function useCouncilStream(sessionId: number | null, query?: string) {
 
     const startStream = async () => {
       try {
+        const { data: { session: authSession } } = await supabase.auth.getSession();
+        const token = authSession?.access_token;
+
         const response = await fetch(`/api/council/sessions/${sessionId}/analyze`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({ query }),
           signal: abortControllerRef.current?.signal,
         });

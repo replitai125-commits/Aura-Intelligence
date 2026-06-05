@@ -100,7 +100,7 @@ async function runOpenAIModel(
   let fullResponse = "";
   const stream = await openai.chat.completions.create({
     model: model.model,
-    max_completion_tokens: 700,
+    max_completion_tokens: 400,
     messages: [
       { role: "system", content: model.systemPrompt },
       { role: "user", content: userContent },
@@ -341,7 +341,7 @@ export async function runCouncilAnalysis(
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
     model: "gpt-4.1",
-    max_completion_tokens: 2500,
+    max_completion_tokens: 1500,
     messages: [
       {
         role: "user",
@@ -603,22 +603,26 @@ Answer the follow-up question specifically and directly. Build on your previous 
 
     const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
 
-    const assumptions = await extractAssumptions(fullResponse, followUpQuestion);
     const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
-
-    sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
     newModelResponses[modelIndex] = { label: model.label, response: fullResponse };
+
+    // Run assumption extraction in background — don't block synthesis start
+    extractAssumptions(fullResponse, followUpQuestion).then((assumptions) => {
+      sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
+    }).catch(() => {
+      sendEvent({ type: "model_done", modelIndex, assumptions: [], confidence });
+    });
   });
 
   await Promise.all(modelPromises);
 
-  // Follow-up synthesis via GPT-5.4 chair
+  // Follow-up synthesis via GPT-4.1 chair
   sendEvent({ type: "synthesis_start" });
 
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
-    model: "gpt-5.4",
-    max_completion_tokens: 2500,
+    model: "gpt-4.1",
+    max_completion_tokens: 1500,
     messages: [
       {
         role: "user",

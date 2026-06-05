@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, RotateCcw, Loader2, User, Zap, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCredits } from "@/hooks/use-credits";
+import { supabase } from "@/lib/supabase";
 import { MarkdownContent } from "@/lib/markdown";
 import type { CouncilSynthesis, ModelResponse } from "@workspace/api-client-react";
 
@@ -69,9 +70,15 @@ export function FollowUpThread({
     abortRef.current = new AbortController();
 
     try {
+      const { data: { session: authSession } } = await supabase.auth.getSession();
+      const token = authSession?.access_token;
+
       const response = await fetch(`/api/council/sessions/${sessionId}/followup`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ question, history: historyBeforeThisMessage }),
         signal: abortRef.current.signal,
       });
