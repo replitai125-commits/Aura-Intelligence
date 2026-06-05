@@ -32,8 +32,9 @@ export function useCredits() {
   return useContext(CreditsContext);
 }
 
-/** How many credits a fresh user gets when the table can't be reached */
-const FALLBACK_CREDITS = 100;
+/** How many free queries a user gets when the Supabase table can't be reached.
+ *  Mirrors the signup bonus so the fallback matches the real limit. */
+const FALLBACK_CREDITS = 5;
 
 export function createCreditsState() {
   const { user } = useAuth();
@@ -87,8 +88,15 @@ export function createCreditsState() {
   ): Promise<boolean> => {
     if (!user?.id) return false;
 
-    // If the credits table is unavailable, allow the query but don't deduct.
-    if (creditsUnavailable) return true;
+    // If the credits table is unavailable, enforce limit using local React state
+    // so users still respect the 5-query free tier even without Supabase.
+    if (creditsUnavailable) {
+      const current = credits ?? 0;
+      if (current < amount) return false;
+      setCredits(current - amount);
+      setCreditsUsed((u) => u + amount);
+      return true;
+    }
 
     // Always fetch fresh from Supabase — never use cached value
     const { data: fresh, error } = await supabase

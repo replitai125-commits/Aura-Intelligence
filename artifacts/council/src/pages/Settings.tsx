@@ -105,7 +105,7 @@ const MODEL_ROLES = [
   { label: "Analyst", model: "gpt-4.1", provider: "OpenAI", description: "Evidence-based, logical, precise" },
   { label: "Strategist", model: "gpt-4o", provider: "OpenAI", description: "Second-order thinking, trade-offs" },
   { label: "Synthesizer", model: "gpt-4.5", provider: "OpenAI", description: "Cross-domain insights, creative alternatives" },
-  { label: "Chair", model: "gpt-5.4", provider: "OpenAI", description: "Reads all outputs, produces synthesis" },
+  { label: "Chair", model: "gpt-4.1", provider: "OpenAI", description: "Reads all outputs, produces synthesis" },
 ];
 
 export default function Settings() {
@@ -305,7 +305,7 @@ export default function Settings() {
           <Row label="Version" description="Current release"><span className="font-mono text-xs text-muted-foreground">1.0.0</span></Row>
           <Row label="Architecture" description="How Council works"><span className="text-xs text-muted-foreground">3 models → synthesis</span></Row>
           <div className="px-6 py-4 bg-card">
-            <p className="text-xs text-muted-foreground">Council runs GPT-4.1, GPT-4o, and GPT-4.5 in parallel as independent experts, then GPT-5.4 synthesizes their responses into a decision-ready analysis.</p>
+            <p className="text-xs text-muted-foreground">Council runs GPT-4.1, GPT-4o, and GPT-4.5 in parallel as independent experts, then a second GPT-4.1 instance synthesizes their responses into a decision-ready analysis.</p>
           </div>
         </Section>
       </div>

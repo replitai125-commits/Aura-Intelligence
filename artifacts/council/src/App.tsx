@@ -45,31 +45,39 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
-/** Manages query cache across auth state transitions:
- *  - Clears entirely on logout (user → null)
- *  - Invalidates all queries when a new user signs in so stale data never leaks between accounts */
+/** Manages query cache across auth state transitions.
+ *  Waits for auth to finish loading before acting so the initial null state
+ *  doesn't wipe the cache on every page load. */
 function QueryCacheClearer() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const qc = useQueryClient();
-  const prevUserIdRef = useRef<string | null>(null);
+  const prevUserIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
+    // Don't act until auth has resolved — prevents false "logged out" clear on mount
+    if (loading) return;
+
     const prevId = prevUserIdRef.current;
     const nextId = user?.id ?? null;
 
-    if (!nextId) {
-      // Logged out — wipe everything
-      qc.clear();
-    } else if (prevId && prevId !== nextId) {
-      // Switched accounts — wipe and refetch fresh
-      qc.clear();
-    } else if (!prevId && nextId) {
-      // Freshly logged in — invalidate to force a refetch with the new token
-      qc.invalidateQueries();
+    if (prevId === undefined) {
+      // First resolved state — just record it, no cache action needed
+      prevUserIdRef.current = nextId ?? "";
+      return;
     }
 
-    prevUserIdRef.current = nextId;
-  }, [user?.id, qc]);
+    const prevResolved = prevId || null;
+
+    if (!nextId && prevResolved) {
+      // Logged out — wipe everything
+      qc.clear();
+    } else if (nextId && prevResolved && nextId !== prevResolved) {
+      // Switched accounts — wipe so no data leaks between users
+      qc.clear();
+    }
+
+    prevUserIdRef.current = nextId ?? "";
+  }, [user?.id, loading, qc]);
 
   return null;
 }

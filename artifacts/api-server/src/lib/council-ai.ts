@@ -340,8 +340,8 @@ export async function runCouncilAnalysis(
 
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
-    model: "gpt-5.4",
-    max_completion_tokens: 3000,
+    model: "gpt-4.1",
+    max_completion_tokens: 2500,
     messages: [
       {
         role: "user",
