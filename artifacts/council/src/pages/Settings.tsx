@@ -104,7 +104,7 @@ const ACTION_LABELS: Record<string, string> = {
 const MODEL_ROLES = [
   { label: "Analyst", model: "gpt-4.1", provider: "OpenAI", description: "Evidence-based, logical, precise" },
   { label: "Strategist", model: "gpt-4o", provider: "OpenAI", description: "Second-order thinking, trade-offs" },
-  { label: "Synthesizer", model: "gpt-4.5", provider: "OpenAI", description: "Cross-domain insights, creative alternatives" },
+  { label: "Synthesizer", model: "gpt-4o", provider: "OpenAI", description: "Cross-domain insights, creative alternatives" },
   { label: "Chair", model: "gpt-4.1", provider: "OpenAI", description: "Reads all outputs, produces synthesis" },
 ];
 

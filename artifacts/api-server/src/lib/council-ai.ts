@@ -38,7 +38,7 @@ const MODELS: ModelConfig[] = [
   {
     name: "synthesizer",
     label: "Synthesizer",
-    model: "gpt-4.5",
+    model: "gpt-4o",
     provider: "openai",
     systemPrompt:
       "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted and bring in cross-domain insights the other models might miss. Be specific and concrete — avoid vague generalities.",
