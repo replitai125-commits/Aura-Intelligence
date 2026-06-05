@@ -8,6 +8,7 @@ import {
   getListCouncilSessionsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   History as HistoryIcon, Trash2, ArrowRight, Search,
@@ -30,7 +31,15 @@ const ALL_MODES = ["all", ...Object.keys(modeConfig)];
 export default function History() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const { data: sessions, isLoading } = useListCouncilSessions();
+  const { user } = useAuth();
+  const uid = user?.id;
+
+  const { data: sessions, isLoading } = useListCouncilSessions({
+    query: {
+      queryKey: [...getListCouncilSessionsQueryKey(), uid],
+      enabled: !!uid,
+    },
+  });
   const deleteSession = useDeleteCouncilSession();
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
@@ -42,7 +51,7 @@ export default function History() {
       {
         onSuccess: () => {
           toast.success("Session deleted");
-          queryClient.invalidateQueries({ queryKey: getListCouncilSessionsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: [...getListCouncilSessionsQueryKey(), uid] });
         },
         onError: () => toast.error("Failed to delete session"),
       }

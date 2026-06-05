@@ -3,7 +3,14 @@ import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
 import { useCredits } from "@/hooks/use-credits";
-import { useGetCouncilStats, useCreateCouncilSession, useListCouncilSessions } from "@workspace/api-client-react";
+import { useAuth } from "@/hooks/use-auth";
+import {
+  useGetCouncilStats,
+  useCreateCouncilSession,
+  useListCouncilSessions,
+  getListCouncilSessionsQueryKey,
+  getGetCouncilStatsQueryKey,
+} from "@workspace/api-client-react";
 import { formatDistanceToNow } from "date-fns";
 import { motion, type Variants } from "framer-motion";
 import {
@@ -38,8 +45,21 @@ const staggerItem: Variants = {
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const { data: stats } = useGetCouncilStats();
-  const { data: sessions, isLoading: sessionsLoading } = useListCouncilSessions();
+  const { user } = useAuth();
+  const uid = user?.id;
+
+  const { data: stats } = useGetCouncilStats({
+    query: {
+      queryKey: [...getGetCouncilStatsQueryKey(), uid],
+      enabled: !!uid,
+    },
+  });
+  const { data: sessions, isLoading: sessionsLoading } = useListCouncilSessions({
+    query: {
+      queryKey: [...getListCouncilSessionsQueryKey(), uid],
+      enabled: !!uid,
+    },
+  });
   const createSession = useCreateCouncilSession();
 
   const { credits, deductCredits, showGateModal } = useCredits();

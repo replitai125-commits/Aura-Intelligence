@@ -68,12 +68,14 @@ export function createAuthState() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+      // For new sign-ins, provision the user BEFORE updating auth state so that
+      // the credits row exists by the time fetchCredits() fires.
       if ((event === "SIGNED_IN") && session?.user) {
         await provisionNewUser(session.user);
       }
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
     });
 
     return () => listener.subscription.unsubscribe();
