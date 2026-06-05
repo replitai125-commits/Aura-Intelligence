@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { ModeBadge } from "@/components/council/ModeBadge";
@@ -6,13 +6,14 @@ import { ModelCard } from "@/components/council/ModelCard";
 import { SynthesisPanel } from "@/components/council/SynthesisPanel";
 import { FollowUpCouncil } from "@/components/council/FollowUpCouncil";
 import { useCouncilStream } from "@/hooks/use-council-stream";
+import { useCredits } from "@/hooks/use-credits";
 import {
   useGetCouncilSession,
   getGetCouncilSessionQueryKey
 } from "@workspace/api-client-react";
 import {
   Loader2, AlertCircle, ArrowRight, CheckCircle2,
-  Brain, Cpu, MessageSquarePlus
+  Brain, Cpu, MessageSquarePlus, ChevronDown, ChevronUp
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -61,11 +62,27 @@ export default function Session() {
     query: { enabled: !!sessionId, queryKey: getGetCouncilSessionQueryKey(sessionId!) }
   });
 
+  const { refreshCredits, showGateModal } = useCredits();
   const [prefillQuestion, setPrefillQuestion] = useState("");
+  const [showRawResponses, setShowRawResponses] = useState(false);
   const onPrefillConsumed = useCallback(() => setPrefillQuestion(""), []);
 
   const needsStream = session && session.status !== "complete" && session.status !== "error";
   const streamState = useCouncilStream(needsStream ? sessionId : null, session?.query);
+
+  // Refresh credits after analysis completes
+  useEffect(() => {
+    if (streamState.isDone && !streamState.error && !streamState.creditExhausted) {
+      refreshCredits();
+    }
+  }, [streamState.isDone]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show gate modal when credits exhausted (server-side 402)
+  useEffect(() => {
+    if (streamState.creditExhausted) {
+      showGateModal();
+    }
+  }, [streamState.creditExhausted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleChipClick = (question: string) => setPrefillQuestion(question);
 
@@ -122,15 +139,47 @@ export default function Session() {
   const isSynthesizing = streamState.synthesisStatus === "streaming" && !synthesis;
   const isProcessing = session.status !== "complete" && session.status !== "error";
 
-  /* ── Compute loading steps ── */
+  /* ── Loading steps (maps to 4-stage pipeline) ── */
+  const currentStage = streamState.currentStage;
   const modelStatuses = [0, 1, 2].map((i) => getModelData(i).status);
-  const allModelsDone = modelStatuses.every((s) => s === "complete");
+  const anyModelStarted = modelStatuses.some((s) => s !== "pending");
+
   const loadingSteps: LoadStep[] = [
-    { label: "Dispatching query to 3 models", done: modelStatuses.some((s) => s !== "pending"), active: false },
-    { label: "Analyst analyzing", done: modelStatuses[0] === "complete", active: modelStatuses[0] === "streaming" },
-    { label: "Strategist analyzing", done: modelStatuses[1] === "complete", active: modelStatuses[1] === "streaming" },
-    { label: "Synthesizer analyzing", done: modelStatuses[2] === "complete", active: modelStatuses[2] === "streaming" },
-    { label: "Synthesizing findings and building decision matrix", done: !!synthesis, active: isSynthesizing || (allModelsDone && !synthesis) },
+    {
+      label: "Dispatching query to 3 expert models",
+      done: anyModelStarted,
+      active: isProcessing && !anyModelStarted,
+    },
+    {
+      label: "Analyst analyzing",
+      done: modelStatuses[0] === "complete",
+      active: modelStatuses[0] === "streaming",
+    },
+    {
+      label: "Strategist analyzing",
+      done: modelStatuses[1] === "complete",
+      active: modelStatuses[1] === "streaming",
+    },
+    {
+      label: "Synthesizer analyzing",
+      done: modelStatuses[2] === "complete",
+      active: modelStatuses[2] === "streaming",
+    },
+    {
+      label: "Cross-analyzing model perspectives",
+      done: streamState.crossAnalysis !== null || !!synthesis,
+      active: currentStage === "cross_analysis",
+    },
+    {
+      label: "Stress-testing emerging consensus",
+      done: streamState.reflection !== null || !!synthesis,
+      active: currentStage === "reflection",
+    },
+    {
+      label: "Synthesizing final council answer",
+      done: !!synthesis,
+      active: currentStage === "synthesis" || isSynthesizing,
+    },
   ];
 
   return (
@@ -161,7 +210,6 @@ export default function Session() {
             </h1>
           </div>
 
-          {/* Quick actions */}
           <div className="flex items-center gap-2 shrink-0">
             <Button
               variant="outline"
@@ -193,8 +241,8 @@ export default function Session() {
           )}
         </AnimatePresence>
 
-        {/* ── Synthesis panel (hero, above model cards) ── */}
-        <AnimatePresence mode="popLayout">
+        {/* ── Synthesizing indicator ── */}
+        <AnimatePresence>
           {isSynthesizing && (
             <motion.div
               key="synthesizing"
@@ -217,7 +265,10 @@ export default function Session() {
               </div>
             </motion.div>
           )}
+        </AnimatePresence>
 
+        {/* ── HERO: Council synthesis result ── */}
+        <AnimatePresence mode="popLayout">
           {synthesis && (
             <motion.div
               key="synthesis"
@@ -230,34 +281,66 @@ export default function Session() {
           )}
         </AnimatePresence>
 
-        {/* ── Model cards ── */}
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <Cpu className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-              Individual model responses
-            </span>
+        {/* ── Raw Model Responses (collapsible — below synthesis) ── */}
+        {(synthesis || isProcessing) && (
+          <div className="rounded-xl border border-border/60 bg-card/50 overflow-hidden">
+            <button
+              onClick={() => setShowRawResponses((v) => !v)}
+              className="w-full flex items-center justify-between px-5 py-4 hover:bg-muted/30 transition-colors group"
+            >
+              <div className="flex items-center gap-2.5">
+                <Cpu className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium text-foreground">
+                  Raw Model Responses
+                </span>
+                <span className="text-xs text-muted-foreground font-mono">
+                  Supporting evidence · 3 models
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground group-hover:text-foreground transition-colors">
+                {showRawResponses ? (
+                  <><ChevronUp className="h-4 w-4" /> Hide</>
+                ) : (
+                  <><ChevronDown className="h-4 w-4" /> Show</>
+                )}
+              </div>
+            </button>
+
+            <AnimatePresence>
+              {showRawResponses && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25, ease: "easeInOut" }}
+                  className="overflow-hidden"
+                >
+                  <div className="px-5 pb-5 pt-1">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                      {[0, 1, 2].map((i) => {
+                        const data = getModelData(i);
+                        return (
+                          <ModelCard
+                            key={i}
+                            index={i}
+                            label={data.label}
+                            content={data.content}
+                            assumptions={data.assumptions}
+                            confidence={data.confidence}
+                            status={data.status}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {[0, 1, 2].map((i) => {
-              const data = getModelData(i);
-              return (
-                <ModelCard
-                  key={i}
-                  index={i}
-                  label={data.label}
-                  content={data.content}
-                  assumptions={data.assumptions}
-                  confidence={data.confidence}
-                  status={data.status}
-                />
-              );
-            })}
-          </div>
-        </div>
+        )}
 
         {/* ── Error state ── */}
-        {(streamState.error || session.status === "error") && (
+        {(streamState.error || session.status === "error") && !streamState.creditExhausted && (
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
             <div>

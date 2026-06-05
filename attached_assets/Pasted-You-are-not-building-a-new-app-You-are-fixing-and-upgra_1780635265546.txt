@@ -1,0 +1,270 @@
+You are not building a new app. You are fixing and upgrading the existing production app so it behaves like a professional SaaS product.
+
+The product architecture must remain:
+
+User submits one query.
+
+The backend sends the same query to 3 selected AI models in parallel.
+
+Each model returns an independent answer.
+
+A separate synthesizer/chair step combines those outputs.
+
+Final result shows:
+
+council summary,
+
+agreement map,
+
+disagreement map,
+
+unique model contributions,
+
+assumption check,
+
+decision matrix,
+
+recommended next step.
+
+This architecture is correct and should remain unchanged, because multi-model parallel execution followed by a synthesizer/chair is the intended product logic.
+
+Now fix the app so it becomes reliable, fast, and professional.
+
+1. Free query limit logic
+Implement a strict free-tier usage system:
+
+Every new registered user gets exactly 5 free queries.
+
+Each successful council query reduces the count by 1.
+
+After 5 queries, remaining free queries must show 0.
+
+Once remaining queries reach 0, the user must be blocked from running more queries until they upgrade.
+
+Show a clean upgrade modal/page when quota is exhausted.
+
+Do not decrement queries if the request fully fails before model execution starts.
+
+If partial model failure happens but the system still returns a usable synthesized result, count it as 1 query.
+
+Store and enforce this in Supabase per user, server-side, not only in frontend state.
+
+2. Authentication and user isolation
+Fix all auth and session problems:
+
+Signup must always work reliably.
+
+Login must always work reliably.
+
+Logout must fully clear session, cached UI state, and user-specific local data.
+
+A new user must never see old user data.
+
+Every query, report, settings row, usage counter, and saved result must belong only to the current authenticated user.
+
+Audit all Supabase queries and ensure they filter by the authenticated user ID.
+
+Add route guards so protected pages require login.
+
+Add session restore on refresh without leaking previous user state.
+
+3. Query pipeline reliability
+Fix the core multi-model execution logic:
+
+Run 3 model requests in parallel.
+
+Add a timeout for each model request.
+
+Add proper retry logic for transient failures.
+
+If 1 model fails but 2 succeed, still proceed and mark the failed model clearly.
+
+If fewer than 2 models succeed, show a structured error and do not hang forever.
+
+The synthesizer/chair step should only run after collecting the available model responses.
+
+Prevent infinite loading states.
+
+Add cancel protection so duplicate submits do not create race conditions.
+
+Disable the submit button while a query is actively running.
+
+Add structured server logs for every stage:
+
+query received,
+
+model 1 success/fail,
+
+model 2 success/fail,
+
+model 3 success/fail,
+
+synthesizer start,
+
+synthesizer success/fail,
+
+response saved.
+
+4. Professional loading, success, and error states
+For every async flow in the app, explicitly handle:
+
+idle,
+
+loading,
+
+success,
+
+partial failure,
+
+full failure.
+
+Do not leave any screen hanging forever. Every request must end in one visible state with a message, retry option, or successful output. Clean UX patterns for loading and error handling consistently recommend modeling these states explicitly instead of using vague booleans or endless spinners.
+
+Requirements:
+
+Query page shows model-by-model loading progress.
+
+If the app is synthesizing, show “Synthesizing final answer...”.
+
+If a request fails, show a proper error card with retry button.
+
+If a model partially fails, show partial result with warning.
+
+No blank states.
+
+No silent failures.
+
+No endless loaders.
+
+5. Credit and usage correctness
+Fix the credits/usage bug completely:
+
+Remaining free queries must load correctly from Supabase at login and refresh.
+
+Usage display must update immediately after a successful query.
+
+No negative values.
+
+No inflated values.
+
+No mismatch between dashboard, settings, and billing pages.
+
+Create a single source of truth for usage data.
+
+6. Settings page
+Fix settings fully:
+
+Settings should save correctly to Supabase.
+
+Settings should reload correctly on refresh/login.
+
+Show success message after saving.
+
+Show loading and error states.
+
+Do not overwrite one user’s settings with another user’s data.
+
+7. Site reliability and availability
+Fix “site not available” class issues as much as possible in app logic:
+
+Add global error boundaries.
+
+Add graceful API failure handling.
+
+Add health checks where possible.
+
+Remove unused/broken dependencies.
+
+Make sure production build is stable.
+
+Audit deployment configuration and environment variables.
+
+Ensure no missing env variables crash the app without explanation.
+
+Add fallback screens for server or API downtime.
+
+8. Architecture cleanup
+Refactor the current app so the architecture is maintainable:
+
+Separate frontend UI state from backend data logic.
+
+Create one backend service for model orchestration.
+
+Create one backend service for usage/quota.
+
+Create one backend service for auth/session/user data.
+
+Create reusable hooks or services for loading/error handling.
+
+Remove duplicated logic and patchwork fixes.
+
+9. Security and authorization
+Do a security pass:
+
+Keep all model API keys server-side only.
+
+Ensure no secret is exposed in frontend code.
+
+Every API route must verify authenticated user where needed.
+
+Every user data query must enforce ownership.
+
+Never expose stack traces or raw secrets to the user.
+These checks align with OWASP guidance on authorization, secure configuration, and secure web app basics.
+
+10. Final verification
+After fixing everything, verify these scenarios manually and in code:
+
+New user signup.
+
+Login/logout.
+
+User A data stays isolated from User B.
+
+First 5 free queries decrement correctly.
+
+6th query is blocked and upgrade prompt appears.
+
+Query succeeds when all 3 models succeed.
+
+Query succeeds with warning when only 2 models succeed.
+
+Query fails gracefully when fewer than 2 models succeed.
+
+No endless loading anywhere.
+
+Settings save and reload.
+
+Refreshing the page restores the correct session and correct user data.
+
+Production build works without errors.
+
+Do not just patch symptoms. Refactor and stabilize the app like a production SaaS product.
+
+Why this matters
+Your product idea is strong, but right now it is behaving like an unstable prototype instead of a premium SaaS app. A billion-dollar-style product is not just about features; it is about reliability, state control, user isolation, graceful failure handling, and consistent orchestration, especially in a multi-model system where partial failures are normal.
+
+Architecture check
+Yes, your intended logic is right:
+
+3 models in parallel,
+
+1 synthesizer/chair,
+
+final structured answer.
+
+The likely problem is implementation quality:
+
+missing timeout logic,
+
+poor error states,
+
+bad user-state cleanup,
+
+weak Supabase filtering,
+
+no single source of truth for credits,
+
+inconsistent loading-state orchestration.
+
+So the app does not need a new idea. It needs a serious stability pass.

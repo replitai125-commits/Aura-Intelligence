@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Brain, CheckCircle2, Loader2, Target, Zap, ChevronDown, ChevronUp } from "lucide-react";
+import { Brain, CheckCircle2, Loader2, Target, Zap, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { MarkdownContent } from "@/lib/markdown";
@@ -10,7 +10,7 @@ export interface ModelCardProps {
   content: string;
   assumptions?: string[];
   confidence?: number | null;
-  status: "pending" | "streaming" | "complete";
+  status: "pending" | "streaming" | "complete" | "failed";
   index: number;
 }
 

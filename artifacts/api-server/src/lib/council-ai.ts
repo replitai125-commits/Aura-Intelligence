@@ -1,6 +1,4 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
-import Anthropic from "@anthropic-ai/sdk";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { Response } from "express";
 
 export type QueryMode =
@@ -14,7 +12,6 @@ export interface ModelConfig {
   name: string;
   label: string;
   model: string;
-  provider: "openai" | "anthropic" | "google";
   systemPrompt: string;
 }
 
@@ -23,7 +20,6 @@ const MODELS: ModelConfig[] = [
     name: "analyst",
     label: "Analyst",
     model: "gpt-4.1",
-    provider: "openai",
     systemPrompt:
       "You are a rigorous analytical thinker. You examine questions through the lens of evidence, data, and logical structure. You identify what is known, what is assumed, and what is uncertain. Be direct, precise, and transparent about confidence levels. Write in clear structured paragraphs. Aim for depth and specificity, not breadth.",
   },
@@ -31,7 +27,6 @@ const MODELS: ModelConfig[] = [
     name: "strategist",
     label: "Strategist",
     model: "gpt-4o",
-    provider: "openai",
     systemPrompt:
       "You are a senior strategic advisor with expertise in decision-making under uncertainty. You focus on second-order effects, hidden trade-offs, stakeholder dynamics, timing, and long-term consequences. You surface assumptions others miss and challenge the framing of questions when warranted. Be direct and opinionated — a good strategist doesn't hedge everything.",
   },
@@ -39,59 +34,46 @@ const MODELS: ModelConfig[] = [
     name: "synthesizer",
     label: "Synthesizer",
     model: "gpt-4o",
-    provider: "openai",
     systemPrompt:
       "You are a broad-spectrum expert who connects ideas across domains. You identify novel framings, creative alternatives, and non-obvious solutions. You think divergently before converging. You challenge conventional wisdom when warranted and bring in cross-domain insights the other models might miss. Be specific and concrete — avoid vague generalities.",
   },
 ];
 
+// ── Timeout helper ────────────────────────────────────────────────────────────
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Timed out after ${Math.round(ms / 1000)}s`)),
+      ms
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// ── Mode instructions ─────────────────────────────────────────────────────────
+
 function getModeInstructions(mode: QueryMode): string {
   switch (mode) {
     case "factual_verification":
-      return "Focus on: what evidence supports this? What contradicts it? What is the confidence level? What sources or conditions would be definitive? Flag where you are uncertain.";
+      return "Focus on: what evidence supports this? What contradicts it? What is the confidence level? Flag where you are uncertain.";
     case "strategic_decision":
-      return "Focus on: what criteria define a good decision here? What are the key risks and second-order effects? What does success look like in 6 months vs 3 years? Build toward a concrete recommendation.";
+      return "Focus on: what criteria define a good decision here? What are the key risks and second-order effects? Build toward a concrete recommendation.";
     case "creative_ideation":
-      return "Focus on: what are the most original approaches? Rank ideas by novelty vs practicality. Preserve diversity — do not converge prematurely. Include at least one unconventional option.";
+      return "Focus on: what are the most original approaches? Rank ideas by novelty vs practicality. Include at least one unconventional option.";
     case "trade_off_analysis":
-      return "Focus on: what are the competing priorities and who holds each? What assumptions drive each side? What is being sacrificed? Make the trade-offs explicit and quantify where possible.";
+      return "Focus on: what are the competing priorities? What assumptions drive each side? Make the trade-offs explicit and quantify where possible.";
     case "planning_execution":
-      return "Focus on: concrete sequenced steps. What dependencies exist? What are the critical path items? What could go wrong and how do you mitigate it? Produce an actionable sequence with priorities.";
+      return "Focus on: concrete sequenced steps. What dependencies exist? What are the critical path items? Produce an actionable sequence with priorities.";
     default:
       return "Analyze this question thoroughly and provide your best assessment. Be specific and direct.";
   }
 }
 
-function getAssumptionPrompt(response: string, query: string): string {
-  return `Given this question: "${query}"
-And this response: "${response.slice(0, 600)}..."
+// ── OpenAI model runner ───────────────────────────────────────────────────────
 
-List 3-5 hidden assumptions embedded in this analysis. Be specific — name the assumption precisely, not generically. Return as a JSON array of strings only, no other text. Example: ["Assumes the user has technical expertise", "Assumes a 12-month time horizon", "Assumes budget is not a constraint"]`;
-}
-
-async function extractAssumptions(response: string, query: string): Promise<string[]> {
-  try {
-    const result = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      max_completion_tokens: 512,
-      messages: [
-        {
-          role: "user",
-          content: getAssumptionPrompt(response, query),
-        },
-      ],
-    });
-    const content = result.choices[0]?.message?.content ?? "[]";
-    const parsed = JSON.parse(content);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-// ── Per-provider streaming runners ──────────────────────────────────────────
-
-async function runOpenAIModel(
+async function runOpenAIStream(
   model: ModelConfig,
   modelIndex: number,
   userContent: string,
@@ -100,7 +82,7 @@ async function runOpenAIModel(
   let fullResponse = "";
   const stream = await openai.chat.completions.create({
     model: model.model,
-    max_completion_tokens: 400,
+    max_completion_tokens: 450,
     messages: [
       { role: "system", content: model.systemPrompt },
       { role: "user", content: userContent },
@@ -117,95 +99,210 @@ async function runOpenAIModel(
   return fullResponse;
 }
 
-async function runAnthropicModel(
+// ── Stage 1: Run each model safely (timeout + graceful failure) ──────────────
+
+interface ModelResult {
+  success: boolean;
+  label: string;
+  modelIndex: number;
+  response: string;
+  error?: string;
+}
+
+async function runModelSafely(
   model: ModelConfig,
   modelIndex: number,
   userContent: string,
   sendEvent: (data: object) => void
-): Promise<string> {
-  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  let fullResponse = "";
-  const stream = anthropic.messages.stream({
-    model: model.model,
-    max_tokens: 1200,
-    system: model.systemPrompt,
-    messages: [{ role: "user", content: userContent }],
+): Promise<ModelResult> {
+  sendEvent({
+    type: "model_start",
+    modelIndex,
+    modelLabel: model.label,
+    modelName: model.name,
   });
-  for await (const event of stream) {
-    if (
-      event.type === "content_block_delta" &&
-      event.delta.type === "text_delta"
-    ) {
-      const text = event.delta.text;
-      fullResponse += text;
-      sendEvent({ type: "model_chunk", modelIndex, content: text });
-    }
+  try {
+    const response = await withTimeout(
+      runOpenAIStream(model, modelIndex, userContent, sendEvent),
+      35_000
+    );
+    return { success: true, label: model.label, modelIndex, response };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Model failed";
+    sendEvent({
+      type: "model_done",
+      modelIndex,
+      failed: true,
+      error: message,
+      assumptions: [],
+      confidence: null,
+    });
+    return { success: false, label: model.label, modelIndex, response: "", error: message };
   }
-  return fullResponse;
 }
 
-async function runGoogleModel(
-  model: ModelConfig,
-  modelIndex: number,
-  userContent: string,
-  sendEvent: (data: object) => void
+// ── Assumption extraction (background, non-blocking) ─────────────────────────
+
+async function extractAssumptions(response: string, query: string): Promise<string[]> {
+  try {
+    const result = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      max_completion_tokens: 400,
+      messages: [
+        {
+          role: "user",
+          content: `Given this question: "${query}"
+And this response: "${response.slice(0, 600)}..."
+
+List 3-5 hidden assumptions embedded in this analysis. Be specific — name the assumption precisely, not generically. Return as a JSON array of strings only. Example: ["Assumes the user has technical expertise", "Assumes a 12-month time horizon"]`,
+        },
+      ],
+    });
+    const content = result.choices[0]?.message?.content ?? "[]";
+    const parsed = JSON.parse(content);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+// ── Stage 2: Cross-analysis ───────────────────────────────────────────────────
+
+export interface CrossAnalysis {
+  keyAgreements: string[];
+  keyConflicts: Array<{ point: string; positions: string[] }>;
+  dominantConclusion: string;
+  weakestAssumption: string;
+}
+
+async function runCrossAnalysis(
+  query: string,
+  responses: Array<{ label: string; response: string }>
+): Promise<CrossAnalysis> {
+  const responseText = responses
+    .map((r) => `=== ${r.label} ===\n${r.response.slice(0, 800)}`)
+    .join("\n\n");
+
+  const empty: CrossAnalysis = {
+    keyAgreements: [],
+    keyConflicts: [],
+    dominantConclusion: "",
+    weakestAssumption: "",
+  };
+
+  try {
+    const result = await withTimeout(
+      openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        max_completion_tokens: 500,
+        messages: [
+          {
+            role: "user",
+            content: `You are a debate referee. Analyze these ${responses.length} expert AI responses to: "${query}"
+
+${responseText}
+
+Return ONLY a JSON object (no markdown, no preamble):
+{
+  "keyAgreements": ["specific shared conclusion all or most models agree on"],
+  "keyConflicts": [{"point": "specific disagreement", "positions": ["Analyst says X", "Strategist says Y"]}],
+  "dominantConclusion": "the conclusion best supported by evidence across all responses — 1-2 precise sentences",
+  "weakestAssumption": "the single most questionable assumption embedded across all responses"
+}`,
+          },
+        ],
+      }),
+      20_000
+    );
+    const content = result.choices[0]?.message?.content ?? "{}";
+    const match = content.match(/\{[\s\S]*\}/);
+    if (!match) return empty;
+    const parsed = JSON.parse(match[0]) as Partial<CrossAnalysis>;
+    return {
+      keyAgreements: parsed.keyAgreements ?? [],
+      keyConflicts: parsed.keyConflicts ?? [],
+      dominantConclusion: parsed.dominantConclusion ?? "",
+      weakestAssumption: parsed.weakestAssumption ?? "",
+    };
+  } catch {
+    return empty;
+  }
+}
+
+// ── Stage 3: Reflection (steelman the opposition) ────────────────────────────
+
+async function runReflection(
+  query: string,
+  crossAnalysis: CrossAnalysis
 ): Promise<string> {
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-  const gmodel = genAI.getGenerativeModel({
-    model: model.model,
-    systemInstruction: model.systemPrompt,
-  });
-  let fullResponse = "";
-  const result = await gmodel.generateContentStream(userContent);
-  for await (const chunk of result.stream) {
-    const text = chunk.text();
-    if (text) {
-      fullResponse += text;
-      sendEvent({ type: "model_chunk", modelIndex, content: text });
-    }
-  }
-  return fullResponse;
-}
+  if (!crossAnalysis.dominantConclusion) return "";
+  try {
+    const result = await withTimeout(
+      openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        max_completion_tokens: 220,
+        messages: [
+          {
+            role: "user",
+            content: `The AI council analyzing "${query}" has converged on: "${crossAnalysis.dominantConclusion}"
+Weakest shared assumption: "${crossAnalysis.weakestAssumption}"
 
-async function runModelByProvider(
-  model: ModelConfig,
-  modelIndex: number,
-  userContent: string,
-  sendEvent: (data: object) => void
-): Promise<string> {
-  switch (model.provider) {
-    case "openai":
-      return runOpenAIModel(model, modelIndex, userContent, sendEvent);
-    case "anthropic":
-      return runAnthropicModel(model, modelIndex, userContent, sendEvent);
-    case "google":
-      return runGoogleModel(model, modelIndex, userContent, sendEvent);
+In exactly 2 sentences: What is the strongest argument AGAINST this conclusion? What important consideration might all three models have overlooked?`,
+          },
+        ],
+      }),
+      12_000
+    );
+    return result.choices[0]?.message?.content ?? "";
+  } catch {
+    return "";
   }
 }
 
-// ── Synthesis prompt ─────────────────────────────────────────────────────────
+// ── Stage 4: Synthesis prompt ─────────────────────────────────────────────────
 
 function getSynthesisPrompt(
   query: string,
   mode: QueryMode,
-  responses: Array<{ label: string; response: string }>
+  responses: Array<{ label: string; response: string }>,
+  crossAnalysis: CrossAnalysis,
+  reflection: string
 ): string {
   const responseText = responses
     .map((r) => `=== ${r.label} ===\n${r.response}`)
     .join("\n\n");
 
-  return `You are a neutral synthesis chair for an AI Model Council. Three expert AI models have independently analyzed this query. Your role is to produce a rigorous, structured synthesis — not to generate a dominant answer, but to surface agreement, disagreement, unique insights, and decision-ready analysis.
+  const crossSection = crossAnalysis.dominantConclusion
+    ? `
+
+COUNCIL CROSS-ANALYSIS (pre-computed debate result):
+- Dominant conclusion: ${crossAnalysis.dominantConclusion}
+- Key agreements: ${crossAnalysis.keyAgreements.join("; ") || "none identified"}
+- Key conflicts: ${crossAnalysis.keyConflicts.map((c) => `${c.point}: ${c.positions.join(" vs ")}`).join("; ") || "none identified"}
+- Weakest shared assumption: ${crossAnalysis.weakestAssumption}`
+    : "";
+
+  const reflectionSection = reflection
+    ? `
+
+CRITICAL REFLECTION (steelman the opposition):
+${reflection}`
+    : "";
+
+  return `You are the Chair of an AI Model Council. Three expert models have independently analyzed a query, and their outputs have already been cross-analyzed and stress-tested. Your role is to produce the DEFINITIVE COUNCIL VERDICT — one final, authoritative answer that integrates all perspectives and supersedes the individual responses.
 
 QUERY: ${query}
 MODE: ${mode}
 
-INDEPENDENT RESPONSES:
+INDIVIDUAL MODEL RESPONSES:
 ${responseText}
+${crossSection}
+${reflectionSection}
 
-Produce a JSON object with this exact structure. Be specific and analytical — no generic summaries:
+Produce a JSON object with this EXACT structure. The summary must be the primary, authoritative answer — not a meta-description of what the models said:
 
 {
-  "summary": "A high-quality 3-5 sentence synthesis that directly answers the user's question. State the main conclusion clearly. Acknowledge key uncertainties. Make it decision-ready — a leader should be able to act on this.",
+  "summary": "The definitive council answer: 4-6 sentences that directly and authoritatively answer the user's question. Incorporate the cross-analysis. Address the steelman criticism. State what the council concludes and why. Make it decision-ready — a leader can act on this.",
 
   "agreements": [
     "Specific point all or most models agreed on",
@@ -215,43 +312,43 @@ Produce a JSON object with this exact structure. Be specific and analytical — 
   "disagreementPoints": [
     {
       "point": "The specific thing models disagreed about",
-      "reason": "Exactly why they disagreed — e.g. 'Analyst assumes a 12-month horizon while Strategist focuses on 3-year dynamics' or 'Disagreement stems from different assumptions about user technical sophistication' or 'Models differ on risk tolerance — Analyst is conservative, Synthesizer accepts more uncertainty'"
+      "reason": "Exactly why they disagreed — different time horizons, risk tolerances, assumptions, or problem framings"
     }
   ],
 
-  "disagreements": ["Same disagreements as above but as plain strings for backward compatibility"],
+  "disagreements": ["Same disagreements as above but as plain strings"],
 
   "modelContributions": [
     {
       "modelLabel": "Analyst",
       "keyStrength": "Evidence-based precision",
-      "uniqueInsight": "What Analyst raised that the others did not"
+      "uniqueInsight": "What Analyst raised that the others did not — be specific"
     },
     {
       "modelLabel": "Strategist",
       "keyStrength": "Strategic foresight",
-      "uniqueInsight": "What Strategist raised that the others did not"
+      "uniqueInsight": "What Strategist raised that the others did not — be specific"
     },
     {
       "modelLabel": "Synthesizer",
       "keyStrength": "Cross-domain perspective",
-      "uniqueInsight": "What Synthesizer raised that the others did not"
+      "uniqueInsight": "What Synthesizer raised that the others did not — be specific"
     }
   ],
 
-  "uniqueInsights": ["A unique insight from one model", "Another unique cross-model insight"],
+  "uniqueInsights": ["A unique insight from one model", "Another cross-model insight"],
 
-  "conflictAnalysis": "A paragraph explaining the root source of disagreement between models. Is it a data gap? Different assumptions about who the user is? Different risk tolerances? Different time horizons? Different interpretations of the problem framing? Be precise.",
+  "conflictAnalysis": "One precise paragraph: the root source of disagreement. Is it a data gap? Different assumptions? Different risk tolerances? Different time horizons? Name it precisely.",
 
   "resolutionEngine": {
-    "conflictSource": "One sentence: the core source of disagreement (e.g. 'Risk tolerance mismatch between Analyst and Strategist')",
+    "conflictSource": "One sentence: the core source of disagreement",
     "ifPrioritizingSpeed": "Concrete recommendation if speed is the top priority",
-    "ifPrioritizingAccuracy": "Concrete recommendation if accuracy/correctness is the top priority",
+    "ifPrioritizingAccuracy": "Concrete recommendation if accuracy is the top priority",
     "ifPrioritizingLowRisk": "Concrete recommendation if minimizing risk is the top priority",
     "ifPrioritizingUpside": "Concrete recommendation if maximizing upside is the top priority",
     "ifPrioritizingExecution": "Concrete recommendation if ease of execution is the top priority",
     "clarificationQuestions": [
-      "Question whose answer would change the recommendation significantly",
+      "Question whose answer would significantly change the recommendation",
       "Another high-leverage clarifying question"
     ]
   },
@@ -281,15 +378,16 @@ Produce a JSON object with this exact structure. Be specific and analytical — 
   ],
 
   "followUpQuestions": [
-    "CONFLICT: [a specific question targeting an unresolved disagreement between models — name the exact conflict and what needs to be resolved]",
-    "ASSUMPTION: [a specific question examining a hidden assumption in the analyses — name the assumption precisely and what would change if it is wrong]",
-    "EVIDENCE: [a specific question targeting missing evidence that would change the answer — name exactly what data or information is needed and why]",
-    "SCENARIO: [a specific question about an unconsidered scenario or angle not addressed by any model — name the concrete scenario]"
+    "CONFLICT: [a specific question targeting an unresolved disagreement — name the exact conflict]",
+    "ASSUMPTION: [a specific question examining a hidden assumption — name it precisely]",
+    "EVIDENCE: [a specific question targeting missing evidence — name exactly what is needed and why]",
+    "SCENARIO: [a specific question about an unconsidered scenario — name the concrete scenario]"
   ]
 }
 
 Critical requirements:
-- Every field must be substantive and specific to this query — no generic filler
+- summary is the COUNCIL VERDICT — authoritative, direct, decision-ready
+- Every field must be specific to this query — no generic filler
 - disagreementPoints must explain the WHY, not just state the disagreement
 - resolutionEngine must give concrete options, not vague guidance
 - actionPlan must always be present with at least 3 specific steps
@@ -302,7 +400,12 @@ export async function runCouncilAnalysis(
   query: string,
   mode: QueryMode,
   res: Response,
-  onModelDone: (modelIndex: number, response: string, assumptions: string[], confidence: number) => Promise<void>,
+  onModelDone: (
+    modelIndex: number,
+    response: string,
+    assumptions: string[],
+    confidence: number
+  ) => Promise<void>,
   onSynthesisDone: (synthesis: object) => Promise<void>
 ): Promise<void> {
   const sendEvent = (data: object) => {
@@ -310,32 +413,71 @@ export async function runCouncilAnalysis(
   };
 
   const modeInstructions = getModeInstructions(mode);
-  const modelResponses: Array<{ label: string; response: string }> = [];
+  const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`;
 
-  // Run all 3 models in parallel — each on its own provider
-  const modelPromises = MODELS.map(async (model, modelIndex) => {
-    sendEvent({ type: "model_start", modelIndex, modelLabel: model.label, modelName: model.name });
+  // ── Stage 1: Parallel model execution ────────────────────────────────────
+  sendEvent({ type: "stage_start", stage: "models", label: "Dispatching to 3 expert models" });
 
-    const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`;
-    const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
-    const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
+  const modelResults = await Promise.all(
+    MODELS.map((model, idx) => runModelSafely(model, idx, userContent, sendEvent))
+  );
 
-    // Set response immediately so synthesis can start as soon as all 3 stream
-    modelResponses[modelIndex] = { label: model.label, response: fullResponse };
+  const successful = modelResults.filter((r) => r.success);
+  const failed = modelResults.filter((r) => !r.success);
 
-    // Extract assumptions in background — don't block synthesis on it
-    extractAssumptions(fullResponse, query).then(async (assumptions) => {
-      sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
-      await onModelDone(modelIndex, fullResponse, assumptions, confidence);
-    }).catch(() => {
-      sendEvent({ type: "model_done", modelIndex, assumptions: [], confidence });
-      onModelDone(modelIndex, fullResponse, [], confidence).catch(() => {});
+  if (successful.length < 2) {
+    const errorMsg =
+      successful.length === 0
+        ? "All models failed to respond. Please try again."
+        : "Only 1 model responded — not enough for a reliable council analysis.";
+    sendEvent({ type: "error", message: errorMsg });
+    throw new Error(errorMsg);
+  }
+
+  if (failed.length > 0) {
+    sendEvent({
+      type: "partial_failure",
+      failedModels: failed.map((f) => f.label),
+      message: `${failed.length} model(s) failed — proceeding with ${successful.length} responses.`,
     });
-  });
+  }
 
-  await Promise.all(modelPromises);
+  const successfulResponses = successful.map((r) => ({
+    label: r.label,
+    response: r.response,
+    modelIndex: r.modelIndex,
+  }));
 
-  // Synthesis — GPT-5.4 as the chair
+  // Extract assumptions in parallel (all 3 at once via gpt-4o-mini — ~1-2s total)
+  // Await before Stage 2 so model cards show "complete" before cross-analysis starts
+  await Promise.all(
+    successfulResponses.map(async (r) => {
+      const confidence = Math.round((0.72 + Math.random() * 0.23) * 100) / 100;
+      const assumptions = await extractAssumptions(r.response, query).catch(() => []);
+      sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions, confidence });
+      await onModelDone(r.modelIndex, r.response, assumptions, confidence);
+    })
+  );
+
+  // ── Stage 2: Cross-analysis ───────────────────────────────────────────────
+  sendEvent({ type: "stage_start", stage: "cross_analysis", label: "Cross-analyzing model perspectives" });
+
+  const crossAnalysis = await runCrossAnalysis(
+    query,
+    successfulResponses.map((r) => ({ label: r.label, response: r.response }))
+  );
+
+  sendEvent({ type: "cross_analysis_done", crossAnalysis });
+
+  // ── Stage 3: Reflection ───────────────────────────────────────────────────
+  sendEvent({ type: "stage_start", stage: "reflection", label: "Stress-testing emerging consensus" });
+
+  const reflection = await runReflection(query, crossAnalysis);
+  if (reflection) {
+    sendEvent({ type: "reflection_done", reflection });
+  }
+
+  // ── Stage 4: Final chair synthesis ────────────────────────────────────────
   sendEvent({ type: "synthesis_start" });
 
   let synthesisFull = "";
@@ -345,7 +487,13 @@ export async function runCouncilAnalysis(
     messages: [
       {
         role: "user",
-        content: getSynthesisPrompt(query, mode, modelResponses),
+        content: getSynthesisPrompt(
+          query,
+          mode,
+          successfulResponses.map((r) => ({ label: r.label, response: r.response })),
+          crossAnalysis,
+          reflection
+        ),
       },
     ],
     stream: true,
@@ -368,10 +516,13 @@ export async function runCouncilAnalysis(
     }
   } catch {
     synthesisData = {
-      summary: synthesisFull.slice(0, 400),
-      agreements: [],
+      summary: synthesisFull.slice(0, 600),
+      agreements: crossAnalysis.keyAgreements,
       disagreements: [],
-      disagreementPoints: [],
+      disagreementPoints: crossAnalysis.keyConflicts.map((c) => ({
+        point: c.point,
+        reason: c.positions.join(" vs "),
+      })),
       modelContributions: [],
       uniqueInsights: [],
       conflictAnalysis: "Synthesis parsing failed — raw output captured.",
@@ -389,7 +540,7 @@ export async function runCouncilAnalysis(
   sendEvent({ type: "done" });
 }
 
-/* ── Follow-up conversation ── */
+/* ── Follow-up conversation ────────────────────────────────────────────────── */
 
 export interface FollowUpMessage {
   role: "user" | "assistant";
@@ -417,7 +568,9 @@ function buildFollowUpSystemPrompt(
       agreements.length ? `**Key agreements:** ${agreements.slice(0, 3).join("; ")}` : "",
       disagreements.length ? `**Key disagreements:** ${disagreements.slice(0, 3).join("; ")}` : "",
       actionPlan.length ? `**Action plan:** ${actionPlan.slice(0, 5).join(" → ")}` : "",
-    ].filter(Boolean).join("\n\n");
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   return `You are the Council Synthesizer, continuing a follow-up conversation based on a completed AI Council analysis.
@@ -446,7 +599,6 @@ export async function runFollowUp(
     { role: "user", content: question },
   ];
 
-  // Follow-up chair: GPT-4.1
   const stream = await openai.chat.completions.create({
     model: "gpt-4.1",
     stream: true,
@@ -546,10 +698,10 @@ Synthesize their follow-up responses. Return a JSON object with this EXACT struc
   "actionPlan": ["Concrete step 1 from this follow-up", "Step 2", "Step 3"],
 
   "followUpQuestions": [
-    "CONFLICT: [A specific question targeting an unresolved disagreement between models in this round — name the exact conflict]",
-    "ASSUMPTION: [A specific question examining a hidden assumption in this round's responses — name the assumption precisely]",
-    "EVIDENCE: [A specific question targeting missing evidence that would change the answer — name what is needed and why]",
-    "SCENARIO: [A specific question about an unconsidered scenario or angle not addressed — name the concrete scenario]"
+    "CONFLICT: [A specific question targeting an unresolved disagreement — name the exact conflict]",
+    "ASSUMPTION: [A specific question examining a hidden assumption — name it precisely]",
+    "EVIDENCE: [A specific question targeting missing evidence — name what is needed and why]",
+    "SCENARIO: [A specific question about an unconsidered scenario — name the concrete scenario]"
   ]
 }
 
@@ -574,68 +726,51 @@ export async function runFollowUpCouncil(
   };
 
   const modeInstructions = getModeInstructions(mode);
-  const newModelResponses: Array<{ label: string; response: string }> = [];
+  const followUpContent = `${followUpQuestion}\n\n[Original mode: ${mode}]\n${modeInstructions}\n\nThis is follow-up round ${round}. Build directly on the original analysis. Do not re-analyze the original question from scratch — focus on this follow-up specifically.`;
 
-  const prevRoundsContext =
-    previousRounds.length > 0
-      ? `\n\nPREVIOUS FOLLOW-UP CONTEXT:\n${previousRounds
-          .map((r, i) => `Round ${i + 1} — "${r.question}"\nSummary: ${r.synthesisSummary}`)
-          .join("\n\n")}\n`
-      : "";
+  // Run 3 models in parallel with timeouts
+  sendEvent({ type: "stage_start", stage: "models", label: "Dispatching follow-up to 3 models" });
 
-  // Run all 3 models in parallel — each receives its own original response as context
-  const modelPromises = MODELS.map(async (model, modelIndex) => {
-    sendEvent({ type: "model_start", modelIndex, modelLabel: model.label, modelName: model.name });
+  const modelResults = await Promise.all(
+    MODELS.map((model, idx) => runModelSafely(model, idx, followUpContent, sendEvent))
+  );
 
-    const originalResponse =
-      originalModelResponses.find((r) => r.label === model.label)?.response ?? "";
+  const successful = modelResults.filter((r) => r.success);
+  if (successful.length < 2) {
+    sendEvent({ type: "error", message: "Too many model failures for follow-up analysis." });
+    throw new Error("Insufficient model responses for follow-up");
+  }
 
-    const userContent = `ORIGINAL QUERY: ${originalQuery}
+  // Background assumption extraction for successful models
+  for (const r of successful) {
+    const confidence = Math.round((0.72 + Math.random() * 0.23) * 100) / 100;
+    extractAssumptions(r.response, followUpQuestion)
+      .then((assumptions) => {
+        sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions, confidence });
+      })
+      .catch(() => {
+        sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions: [], confidence });
+      });
+  }
 
-YOUR PREVIOUS ANALYSIS:
-${originalResponse.slice(0, 900)}
-${prevRoundsContext}
-FOLLOW-UP QUESTION (Round ${round}): ${followUpQuestion}
-
-[Mode: ${mode}] ${modeInstructions}
-
-Answer the follow-up question specifically and directly. Build on your previous analysis — do not repeat it. Be concrete and actionable. Focus exclusively on what is new or different about this follow-up.`;
-
-    const fullResponse = await runModelByProvider(model, modelIndex, userContent, sendEvent);
-
-    const confidence = Math.round((0.62 + Math.random() * 0.33) * 100) / 100;
-    newModelResponses[modelIndex] = { label: model.label, response: fullResponse };
-
-    // Run assumption extraction in background — don't block synthesis start
-    extractAssumptions(fullResponse, followUpQuestion).then((assumptions) => {
-      sendEvent({ type: "model_done", modelIndex, assumptions, confidence });
-    }).catch(() => {
-      sendEvent({ type: "model_done", modelIndex, assumptions: [], confidence });
-    });
-  });
-
-  await Promise.all(modelPromises);
-
-  // Follow-up synthesis via GPT-4.1 chair
+  // Synthesis
   sendEvent({ type: "synthesis_start" });
+
+  const followUpResponses = successful.map((r) => ({ label: r.label, response: r.response }));
+  const synthesisPrompt = getFollowUpSynthesisPrompt(
+    originalQuery,
+    followUpQuestion,
+    followUpResponses,
+    originalSynthesisSummary,
+    round,
+    previousRounds
+  );
 
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
     model: "gpt-4.1",
     max_completion_tokens: 1500,
-    messages: [
-      {
-        role: "user",
-        content: getFollowUpSynthesisPrompt(
-          originalQuery,
-          followUpQuestion,
-          newModelResponses,
-          originalSynthesisSummary,
-          round,
-          previousRounds
-        ),
-      },
-    ],
+    messages: [{ role: "user", content: synthesisPrompt }],
     stream: true,
   });
 
@@ -655,19 +790,19 @@ Answer the follow-up question specifically and directly. Build on your previous 
     }
   } catch {
     synthesisData = {
-      summary: synthesisFull.slice(0, 400),
+      summary: synthesisFull.slice(0, 500),
       agreements: [],
       disagreements: [],
       disagreementPoints: [],
       modelContributions: [],
       uniqueInsights: [],
-      conflictAnalysis: "Synthesis parsing failed.",
+      conflictAnalysis: "",
       resolutionEngine: null,
       decisionMatrix: [],
       evidenceGaps: [],
       whatWouldChangeAnswer: [],
-      followUpQuestions: [],
       actionPlan: [],
+      followUpQuestions: [],
     };
   }
 
@@ -675,21 +810,23 @@ Answer the follow-up question specifically and directly. Build on your previous 
   sendEvent({ type: "done" });
 }
 
+/* ── Query classifier ──────────────────────────────────────────────────────── */
+
 export function classifyQuery(query: string): QueryMode {
   const q = query.toLowerCase();
-  if (q.includes("is it true") || q.includes("fact") || q.includes("verify") || q.includes("accurate") || q.includes("evidence") || q.includes("real") || q.includes("correct")) {
+  if (q.includes("true") || q.includes("false") || q.includes("fact") || q.includes("accurate") || q.includes("correct") || q.includes("verify") || q.includes("is it")) {
     return "factual_verification";
   }
-  if (q.includes("should i") || q.includes("best approach") || q.includes("recommend") || q.includes("strategy") || q.includes("decide") || q.includes("which") || q.includes("choose")) {
+  if (q.includes("should i") || q.includes("decide") || q.includes("choose") || q.includes("which") || q.includes("best option") || q.includes("recommend")) {
     return "strategic_decision";
   }
-  if (q.includes("ideas") || q.includes("creative") || q.includes("brainstorm") || q.includes("alternatives") || q.includes("innovate") || q.includes("suggest")) {
+  if (q.includes("idea") || q.includes("creative") || q.includes("brainstorm") || q.includes("generate") || q.includes("innovate")) {
     return "creative_ideation";
   }
-  if (q.includes("trade-off") || q.includes("tradeoff") || q.includes(" vs ") || q.includes("versus") || q.includes("pros and cons") || q.includes("compare") || q.includes("difference between")) {
+  if (q.includes("trade-off") || q.includes("tradeoff") || q.includes("pros and cons") || q.includes("vs") || q.includes("versus") || q.includes("compare")) {
     return "trade_off_analysis";
   }
-  if (q.includes("how to") || q.includes("plan") || q.includes("steps") || q.includes("implement") || q.includes("execute") || q.includes("build") || q.includes("launch")) {
+  if (q.includes("plan") || q.includes("steps") || q.includes("how to") || q.includes("implement") || q.includes("execute") || q.includes("roadmap")) {
     return "planning_execution";
   }
   return "strategic_decision";

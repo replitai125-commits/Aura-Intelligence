@@ -62,13 +62,11 @@ export default function Home() {
   });
   const createSession = useCreateCouncilSession();
 
-  const { credits, deductCredits, showGateModal } = useCredits();
+  const { credits, showGateModal } = useCredits();
 
   const handleQuerySubmit = (query: string) => {
-    // Check cached credits synchronously — never block on async Supabase calls
-    if (credits !== null && credits < 5) { showGateModal(); return; }
-    // Fire deduction in background (don't await — Supabase update must not block UX)
-    deductCredits(5, "query_full").catch(() => {});
+    // Check cached credits synchronously (server enforces; this is a UX pre-check only)
+    if (credits !== null && credits <= 0) { showGateModal(); return; }
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }

@@ -36,6 +36,103 @@ function extractUserId(req: Request): string | null {
   }
 }
 
+/** Extract the raw JWT string from the Authorization header. */
+function extractUserJwt(req: Request): string | null {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return null;
+  return auth.slice(7);
+}
+
+/** Check user has credits and deduct 1 via the Supabase REST API using the user's own JWT
+ *  (RLS evaluates auth.uid() from the JWT, so no service-role key needed).
+ *  Returns:
+ *   "ok"          — credit deducted successfully
+ *   "no_credits"  — user has 0 credits_remaining → respond 402
+ *   "unavailable" — Supabase unreachable or row missing → fail open (don't block user)
+ */
+async function checkAndDeductCredit(
+  userId: string,
+  userJwt: string,
+  logger: { warn: (obj: object, msg: string) => void }
+): Promise<"ok" | "no_credits" | "unavailable"> {
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    logger.warn({}, "Supabase env vars not set — skipping credit enforcement");
+    return "unavailable";
+  }
+
+  const headers: Record<string, string> = {
+    apikey: supabaseKey,
+    Authorization: `Bearer ${userJwt}`,
+    "Content-Type": "application/json",
+  };
+
+  try {
+    // Fetch current credit balance
+    const getRes = await fetch(
+      `${supabaseUrl}/rest/v1/user_credits?user_id=eq.${encodeURIComponent(userId)}&select=credits_remaining,credits_used`,
+      { headers, signal: AbortSignal.timeout(5000) }
+    );
+
+    if (!getRes.ok) {
+      logger.warn({ status: getRes.status }, "Credits GET failed — failing open");
+      return "unavailable";
+    }
+
+    const rows = (await getRes.json()) as Array<{ credits_remaining: number; credits_used: number }>;
+    const row = rows[0];
+
+    if (!row) {
+      logger.warn({ userId }, "No credits row for user — failing open");
+      return "unavailable";
+    }
+
+    if (row.credits_remaining <= 0) {
+      return "no_credits";
+    }
+
+    // Deduct 1 credit
+    const patchRes = await fetch(
+      `${supabaseUrl}/rest/v1/user_credits?user_id=eq.${encodeURIComponent(userId)}`,
+      {
+        method: "PATCH",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          credits_remaining: row.credits_remaining - 1,
+          credits_used: row.credits_used + 1,
+          updated_at: new Date().toISOString(),
+        }),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+
+    if (!patchRes.ok) {
+      logger.warn({ status: patchRes.status }, "Credits PATCH failed — failing open");
+      return "unavailable";
+    }
+
+    // Log the transaction (fire and forget — never let this fail the main request)
+    fetch(`${supabaseUrl}/rest/v1/credit_transactions`, {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({
+        user_id: userId,
+        action_type: "query_full",
+        credits_changed: -1,
+        description: "Full Council analysis",
+        created_at: new Date().toISOString(),
+      }),
+    }).catch(() => {});
+
+    return "ok";
+  } catch (err) {
+    logger.warn({ err }, "Credits check threw — failing open");
+    return "unavailable";
+  }
+}
+
 router.get("/council/sessions", async (req, res): Promise<void> => {
   const userId = extractUserId(req);
   const sessions = await db
@@ -176,6 +273,7 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
   }
 
   const userId = extractUserId(req);
+  const userJwt = extractUserJwt(req);
 
   // Find by ID — allow access if userId matches OR if session has no userId (legacy/unclaimed)
   const [session] = await db
@@ -192,6 +290,20 @@ router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => 
   if (session.userId && userId && session.userId !== userId) {
     res.status(403).json({ error: "Forbidden" });
     return;
+  }
+
+  // ── Server-side credit enforcement ─────────────────────────────────────────
+  // Check BEFORE setting SSE headers so we can return a normal 402 JSON response.
+  if (userId && userJwt) {
+    const creditResult = await checkAndDeductCredit(userId, userJwt, req.log);
+    if (creditResult === "no_credits") {
+      res.status(402).json({
+        error: "You've used all your free credits. Upgrade to continue analyzing.",
+        code: "NO_CREDITS",
+      });
+      return;
+    }
+    // "unavailable" → Supabase down or row missing → fail open, don't block user
   }
 
   res.setHeader("Content-Type", "text/event-stream");
