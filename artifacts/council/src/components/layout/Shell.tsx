@@ -7,7 +7,8 @@ import { useCredits } from "@/hooks/use-credits";
 import { useListCouncilSessions } from "@workspace/api-client-react";
 import {
   Hexagon, Plus, History, Settings, CreditCard,
-  Zap, LogOut, Menu, X, ChevronRight, User
+  Zap, LogOut, Menu, X, ChevronRight, User,
+  LayoutDashboard, Brain, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -78,9 +79,36 @@ function ProfileDropdown({ onClose }: { onClose: () => void }) {
   );
 }
 
+function NavItem({
+  icon: Icon, label, isActive, onClick, badge,
+}: {
+  icon: React.ElementType; label: string; isActive: boolean;
+  onClick: () => void; badge?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors text-left",
+        isActive
+          ? "bg-primary/10 text-primary font-medium"
+          : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="flex-1 truncate">{label}</span>
+      {badge && (
+        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-semibold">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme: _resolvedTheme } = useTheme();
   const { user } = useAuth();
   const { credits, creditsUnavailable } = useCredits();
   const { data: sessions } = useListCouncilSessions();
@@ -89,9 +117,39 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const recentSessions = sessions?.slice(0, 5) ?? [];
 
+  const nav = (
+    <nav className="px-3 py-2 space-y-0.5">
+      <NavItem
+        icon={LayoutDashboard}
+        label="Dashboard"
+        isActive={location === "/"}
+        onClick={() => { setLocation("/"); setMobileOpen(false); }}
+      />
+      <NavItem
+        icon={Brain}
+        label="Decision Memory"
+        isActive={location === "/history"}
+        onClick={() => { setLocation("/history"); setMobileOpen(false); }}
+        badge="Pro"
+      />
+      <NavItem
+        icon={History}
+        label="History"
+        isActive={location === "/history"}
+        onClick={() => { setLocation("/history"); setMobileOpen(false); }}
+      />
+      <NavItem
+        icon={Settings}
+        label="Settings"
+        isActive={location === "/settings"}
+        onClick={() => { setLocation("/settings"); setMobileOpen(false); }}
+      />
+    </nav>
+  );
+
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      {/* Top: Logo */}
+      {/* Logo */}
       <div className="px-4 pt-5 pb-4 border-b border-border/60">
         <Link href="/" onClick={() => setMobileOpen(false)}>
           <span className="flex items-center gap-2.5 group">
@@ -99,25 +157,34 @@ export function Shell({ children }: { children: ReactNode }) {
               <Hexagon className="h-4 w-4 text-primary" />
             </div>
             <span className="font-bold text-sm tracking-tight text-foreground">Council</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold ml-auto">AI</span>
           </span>
         </Link>
       </div>
 
-      {/* New Session */}
-      <div className="px-3 pt-4 pb-3">
+      {/* New Council */}
+      <div className="px-3 pt-4 pb-2">
         <Button
           className="w-full h-9 gap-2 text-sm font-medium"
           onClick={() => { setLocation("/"); setMobileOpen(false); }}
         >
           <Plus className="h-4 w-4" />
-          New Session
+          New Council
         </Button>
       </div>
 
-      {/* History */}
-      <div className="px-3 flex-1 overflow-y-auto">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1">Recent</span>
+      {/* Nav items */}
+      <div className="px-0">
+        <div className="px-4 pb-1.5 pt-3">
+          <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">Navigate</span>
+        </div>
+        {nav}
+      </div>
+
+      {/* Recent sessions */}
+      <div className="px-3 flex-1 overflow-y-auto mt-2">
+        <div className="flex items-center justify-between mb-2 px-1">
+          <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">Recent</span>
           {(sessions?.length ?? 0) > 5 && (
             <button
               onClick={() => { setLocation("/history"); setMobileOpen(false); }}
@@ -129,7 +196,13 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
 
         {recentSessions.length === 0 ? (
-          <p className="text-xs text-muted-foreground/60 px-1 py-2">No sessions yet</p>
+          <div className="px-1 py-3 space-y-1.5">
+            <p className="text-xs text-muted-foreground/50 italic">No decisions yet</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/40">
+              <Sparkles className="h-3 w-3" />
+              Start with a template
+            </div>
+          </div>
         ) : (
           <div className="space-y-0.5">
             {recentSessions.map((s) => {
@@ -163,14 +236,11 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
       </div>
 
-      {/* Bottom section */}
+      {/* Bottom */}
       <div className="px-3 pb-4 pt-3 border-t border-border/60 space-y-3">
-        {/* Credits pill */}
         <CreditsPill credits={credits} unavailable={creditsUnavailable} />
 
-        {/* Icon row */}
         <div className="flex items-center justify-between relative">
-          {/* Profile */}
           <div className="relative">
             {profileOpen && <ProfileDropdown onClose={() => setProfileOpen(false)} />}
             <button
@@ -191,7 +261,6 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
 
-          {/* Plans */}
           <button
             onClick={() => { setLocation("/pricing"); setMobileOpen(false); }}
             className={cn(
@@ -200,37 +269,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
             )}
-            title="Plans"
+            title="Upgrade"
           >
             <CreditCard className="h-4 w-4" />
-          </button>
-
-          {/* History */}
-          <button
-            onClick={() => { setLocation("/history"); setMobileOpen(false); }}
-            className={cn(
-              "flex items-center justify-center w-8 h-8 rounded-lg transition-colors",
-              location === "/history"
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-            )}
-            title="History"
-          >
-            <History className="h-4 w-4" />
-          </button>
-
-          {/* Settings */}
-          <button
-            onClick={() => { setLocation("/settings"); setMobileOpen(false); }}
-            className={cn(
-              "flex items-center justify-center w-8 h-8 rounded-lg transition-colors",
-              location === "/settings"
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-            )}
-            title="Settings"
-          >
-            <Settings className="h-4 w-4" />
           </button>
         </div>
       </div>

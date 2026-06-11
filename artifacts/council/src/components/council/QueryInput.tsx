@@ -10,6 +10,16 @@ const EXAMPLE_PROMPTS = [
   "Should I move to a new city for better opportunities?",
 ];
 
+const ROTATING_PLACEHOLDERS = [
+  "Should I launch this startup?",
+  "Which market should I enter first?",
+  "What should I charge for my product?",
+  "Should I hire this person?",
+  "Build vs Buy — what's right for my team?",
+  "Should I raise funding or stay bootstrapped?",
+  "Which product feature should I prioritize?",
+];
+
 interface QueryInputProps {
   onSubmit: (query: string) => void;
   isLoading?: boolean;
@@ -21,6 +31,7 @@ interface QueryInputProps {
 export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus, initialValue }: QueryInputProps) {
   const [query, setQuery] = useState(initialValue ?? "");
   const [isFocused, setIsFocused] = useState(false);
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -29,6 +40,14 @@ export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus, initia
       textareaRef.current?.focus();
     }
   }, [initialValue]);
+
+  useEffect(() => {
+    if (query || isFocused) return;
+    const interval = setInterval(() => {
+      setPlaceholderIdx(prev => (prev + 1) % ROTATING_PLACEHOLDERS.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [query, isFocused]);
 
   const handleSubmit = () => {
     if (query.trim() && !isLoading) {
@@ -78,7 +97,7 @@ export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus, initia
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder ?? "Ask the Council a complex question, decision, or problem…"}
+            placeholder={placeholder ?? ROTATING_PLACEHOLDERS[placeholderIdx]}
             rows={3}
             className="w-full bg-transparent px-5 pt-5 pb-14 text-base outline-none resize-none placeholder:text-muted-foreground/50 text-foreground leading-relaxed"
             disabled={isLoading}

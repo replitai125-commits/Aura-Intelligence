@@ -1,0 +1,215 @@
+Act as a world-class SaaS CRO (conversion rate optimization), UX, and product-growth expert.
+
+Improve the current Council dashboard so it looks and feels like a product people pay for immediately.
+
+Do NOT redesign from scratch.
+
+Keep the existing visual style.
+
+Implement the following changes:
+
+## 1. Replace Hero Headline
+
+Current headline is too generic.
+
+Replace:
+
+"Intelligence Synthesized"
+
+With:
+
+"Stop Comparing AI Responses. Get One Decision."
+
+Subheadline:
+
+Run GPT, Claude, and Gemini through a structured council process. Surface consensus, disagreements, risks, confidence, and next actions in one decision-ready report.
+
+Add social proof section underneath:
+
+* 3 Expert Models
+* Consensus Analysis
+* Decision Confidence
+* Action Plan
+
+## 2. Add Trust Strip
+
+Directly under hero.
+
+Create badges:
+
+✓ Multi-model analysis
+
+✓ Structured reasoning
+
+✓ Exportable reports
+
+✓ Decision memory
+
+✓ Founder-friendly
+
+✓ Enterprise-ready
+
+## 3. Upgrade Input Box
+
+Add:
+
+"What are you deciding today?"
+
+Placeholder examples rotate:
+
+* Should I launch this startup?
+* Which market should I enter first?
+* What should I charge?
+* Should I hire this person?
+* Build vs Buy?
+
+Add character counter.
+
+Add estimated credit cost before submission.
+
+## 4. Add Comparison Section
+
+Create a section:
+
+Why Council?
+
+ChatGPT:
+
+* One perspective
+
+Council:
+
+* Multiple perspectives
+* Consensus detection
+* Conflict analysis
+* Confidence score
+* Action plan
+
+Make it visually attractive.
+
+## 5. Add Sample Report Preview
+
+Below templates.
+
+Show a mini report:
+
+Decision Confidence: 84/100
+
+Consensus:
+Launch MVP before fundraising.
+
+Disagreement:
+Pricing strategy.
+
+Recommended Action:
+Interview 20 customers.
+
+Include:
+
+"View full example"
+
+This massively increases conversion.
+
+## 6. Add Pricing CTA
+
+If credits = 0:
+
+Show premium upgrade card.
+
+Headline:
+
+Unlock More Councils
+
+Include:
+
+* More analyses
+* PDF exports
+* Unlimited history
+* Decision memory
+* Premium templates
+
+Prominent upgrade button.
+
+## 7. Add Recent Wins Section
+
+Dashboard section:
+
+Example decisions helped by Council
+
+* Startup validation
+* Market entry
+* Hiring decisions
+* Pricing optimization
+
+Use realistic examples.
+
+## 8. Improve Sidebar
+
+Add:
+
+Dashboard
+New Council
+Decision Memory
+History
+Templates
+Settings
+
+Decision Memory deserves its own menu item.
+
+## 9. Add Empty-State Marketing
+
+If no reports exist:
+
+Show:
+
+What happens after you run a council?
+
+Step 1: Three experts analyze.
+
+Step 2: Consensus is identified.
+
+Step 3: Conflicts are surfaced.
+
+Step 4: Decision confidence is calculated.
+
+Step 5: Action plan is generated.
+
+## 10. Improve Perceived Value
+
+Every report should display:
+
+Estimated Research Time Saved
+
+Example:
+
+Research Time Saved:
+4.2 hours
+
+Display prominently.
+
+This increases perceived value dramatically.
+
+## 11. Add Footer Metrics
+
+Show:
+
+Councils Run
+Decisions Saved
+Reports Exported
+Average Confidence
+
+Use real user data only.
+
+## 12. Mobile Optimization
+
+Make every section responsive.
+
+Templates become horizontal scroll cards.
+
+Hero remains readable.
+
+Input box remains primary focus.
+
+Goal:
+
+The dashboard should feel like a premium decision intelligence product that justifies a subscription rather than an AI wrapper.
