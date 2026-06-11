@@ -13,8 +13,9 @@ import {
 } from "@workspace/api-client-react";
 import {
   Loader2, AlertCircle, ArrowRight, CheckCircle2,
-  Brain, Cpu, MessageSquarePlus, ChevronDown, ChevronUp
+  Brain, Cpu, MessageSquarePlus, ChevronDown, ChevronUp, Download
 } from "lucide-react";
+import { exportSessionToPDF } from "@/lib/export-pdf";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -211,6 +212,27 @@ export default function Session() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {session.status === "complete" && synthesis && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs"
+                onClick={() => exportSessionToPDF({
+                  id: session.id,
+                  query: session.query,
+                  mode: session.mode,
+                  createdAt: session.createdAt,
+                  synthesis: synthesis as Parameters<typeof exportSessionToPDF>[0]["synthesis"],
+                  modelResponses: session.modelResponses?.map((m) => ({
+                    ...m,
+                    confidence: m.confidence ?? undefined,
+                  })),
+                })}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export PDF
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

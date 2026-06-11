@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { db, councilSessionsTable, modelResponsesTable, councilSynthesesTable } from "@workspace/db";
 import { eq, desc, sql, and } from "drizzle-orm";
+import rateLimit from "express-rate-limit";
 import {
   GetCouncilSessionParams,
   DeleteCouncilSessionParams,
@@ -16,7 +17,34 @@ import {
 } from "../../lib/council-ai";
 import { MODELS_META } from "../../lib/council-models-meta";
 
+const MAX_QUERY_LENGTH = 2000;
+
+/** Strip null bytes and leading/trailing whitespace from user-supplied text. */
+function sanitizeQuery(raw: string): string {
+  return raw.replace(/\0/g, "").trim();
+}
+
 const router: IRouter = Router();
+
+/** Tight rate limit on the expensive analyze endpoint: 8 councils/min per IP. */
+const analyzeRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
+  message: { error: "Too many council requests. Please wait a moment before trying again." },
+});
+
+/** Moderate rate limit on session creation: 20/min per IP. */
+const createSessionRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
+  message: { error: "Too many sessions created. Please wait a moment." },
+});
 
 /** Decode the Supabase JWT from the Authorization header to get the user's ID.
  *  We decode without signature verification — the token originates from Supabase
@@ -143,21 +171,31 @@ router.get("/council/sessions", async (req, res): Promise<void> => {
   res.json(sessions);
 });
 
-router.post("/council/sessions", async (req, res): Promise<void> => {
+router.post("/council/sessions", createSessionRateLimit, async (req, res): Promise<void> => {
   const parsed = CreateCouncilSessionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
 
+  const rawQuery = sanitizeQuery(parsed.data.query);
+  if (!rawQuery || rawQuery.length === 0) {
+    res.status(400).json({ error: "Query cannot be empty." });
+    return;
+  }
+  if (rawQuery.length > MAX_QUERY_LENGTH) {
+    res.status(400).json({ error: `Query must be ${MAX_QUERY_LENGTH} characters or fewer.` });
+    return;
+  }
+
   const userId = extractUserId(req);
-  const mode = parsed.data.mode ?? classifyQuery(parsed.data.query);
+  const mode = parsed.data.mode ?? classifyQuery(rawQuery);
 
   const [session] = await db
     .insert(councilSessionsTable)
     .values({
       userId: userId ?? undefined,
-      query: parsed.data.query,
+      query: rawQuery,
       mode,
       status: "pending",
     })
@@ -259,7 +297,7 @@ router.delete("/council/sessions/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
-router.post("/council/sessions/:id/analyze", async (req, res): Promise<void> => {
+router.post("/council/sessions/:id/analyze", analyzeRateLimit, async (req, res): Promise<void> => {
   const params = AnalyzeQueryParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

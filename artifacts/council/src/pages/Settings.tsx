@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { useTheme } from "@/hooks/use-theme";
@@ -6,6 +6,10 @@ import type { Theme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useCredits } from "@/hooks/use-credits";
 import { supabase } from "@/lib/supabase";
+import {
+  useGetCouncilStats,
+  getGetCouncilStatsQueryKey,
+} from "@workspace/api-client-react";
 import {
   Settings as SettingsIcon, Palette, Info, Sun, Moon, Monitor,
   User, Zap, Bell, Shield, LogOut, Trash2, Download, CreditCard,
@@ -167,8 +171,12 @@ export default function Settings() {
   const { user, signOut } = useAuth();
   const { credits, creditsUsed, plan, creditsUnavailable } = useCredits();
   const [, setLocation] = useLocation();
-  const [emailDigest, setEmailDigest] = useState(false);
-  const [weeklyDigest, setWeeklyDigest] = useState(false);
+  const [emailDigest, setEmailDigest] = useState(() =>
+    localStorage.getItem("council_notif_email") === "true"
+  );
+  const [weeklyDigest, setWeeklyDigest] = useState(() =>
+    localStorage.getItem("council_notif_weekly") === "true"
+  );
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [referralCopied, setReferralCopied] = useState(false);
@@ -176,6 +184,25 @@ export default function Settings() {
   const name = (user?.user_metadata?.full_name as string) || user?.email || "User";
   const initials = name[0]?.toUpperCase() ?? "U";
   const isPro = plan === "pro";
+
+  /* Real council stats from the API */
+  const { data: councilStats } = useGetCouncilStats({
+    query: {
+      enabled: !!user?.id,
+      queryKey: [...getGetCouncilStatsQueryKey(), user?.id],
+      staleTime: 60_000,
+    },
+  });
+
+  /* Persist notification toggles to localStorage */
+  const handleEmailDigest = useCallback((v: boolean) => {
+    setEmailDigest(v);
+    localStorage.setItem("council_notif_email", String(v));
+  }, []);
+  const handleWeeklyDigest = useCallback((v: boolean) => {
+    setWeeklyDigest(v);
+    localStorage.setItem("council_notif_weekly", String(v));
+  }, []);
 
   /* Compute derived values */
   const freePlanTotal = 5;
@@ -188,14 +215,15 @@ export default function Settings() {
   const usagePct = totalAllotment > 0 ? Math.min((usedCount / totalAllotment) * 100, 100) : 0;
   const isZeroCredits = !creditsUnavailable && (councilsRemaining ?? 0) <= 0;
 
-  /* Account stats */
+  /* Account stats — use real API data where available */
   const totalCouncils = useMemo(() => {
+    if (councilStats?.totalSessions !== undefined) return councilStats.totalSessions;
     if (creditsUnavailable) return "—";
     const fromTx = transactions.filter(t => t.action_type === "query_full").length;
     return fromTx || (councilsUsed ?? 0);
-  }, [transactions, councilsUsed, creditsUnavailable]);
+  }, [councilStats, transactions, councilsUsed, creditsUnavailable]);
 
-  const avgConfidence = 78; // placeholder — would come from session aggregates
+  const completedCouncils = councilStats?.completedSessions ?? null;
 
   /* Referral link */
   const referralLink = `${window.location.origin}?ref=${user?.id?.slice(0, 8) ?? "council"}`;
@@ -297,7 +325,7 @@ export default function Settings() {
           <div className="px-6 py-5 bg-card">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <StatCard icon={Brain} label="Total Councils Run" value={totalCouncils} color="text-primary" />
-              <StatCard icon={TrendingUp} label="Avg. Confidence Score" value={creditsUnavailable ? "—" : `${avgConfidence}%`} color="text-success" />
+              <StatCard icon={TrendingUp} label="Completed Sessions" value={completedCouncils ?? "—"} color="text-success" />
               <StatCard icon={Target} label="Decisions Saved" value={totalCouncils} color="text-amber-500" />
               <StatCard icon={FileText} label="Reports Exported" value={0} color="text-muted-foreground" />
             </div>

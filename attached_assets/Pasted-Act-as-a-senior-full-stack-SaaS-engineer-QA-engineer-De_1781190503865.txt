@@ -1,0 +1,420 @@
+Act as a senior full-stack SaaS engineer, QA engineer, DevOps engineer, database architect, security engineer, and production readiness auditor.
+
+The Council application UI is largely complete.
+
+Your task is NOT to redesign anything.
+
+Your task is to transform the application into a fully working production-ready SaaS where every feature, page, workflow, database operation, API call, authentication flow, usage limit, export system, payment system, and council analysis process functions correctly.
+
+Perform a complete end-to-end audit.
+
+---
+
+## Phase 1 — Application Audit
+
+Scan the entire codebase.
+
+Identify:
+
+* Broken pages
+* Missing routes
+* Dead buttons
+* Placeholder features
+* Fake data
+* Mock responses
+* Incomplete workflows
+* Missing API integrations
+* Missing database tables
+* Console errors
+* Runtime errors
+* Build errors
+* TypeScript issues
+* Edge cases
+
+Generate a report and fix everything.
+
+---
+
+## Phase 2 — Navigation Validation
+
+Verify every navigation item works:
+
+Dashboard
+
+New Council
+
+History
+
+Decision Memory
+
+Templates
+
+Settings
+
+Billing
+
+Authentication
+
+Every page must:
+
+* load correctly
+* handle errors gracefully
+* work on refresh
+* work on mobile
+* have no dead links
+
+---
+
+## Phase 3 — Authentication
+
+Verify:
+
+Signup
+
+Login
+
+Logout
+
+Password reset
+
+Session persistence
+
+Protected routes
+
+User isolation
+
+Users must only access their own data.
+
+Verify Supabase authentication is correctly implemented.
+
+Fix any security gaps.
+
+---
+
+## Phase 4 — Database Validation
+
+Audit all database tables.
+
+Verify:
+
+Users
+
+Council Sessions
+
+Reports
+
+Decision Memory
+
+Usage Tracking
+
+Credits
+
+Billing
+
+Settings
+
+History
+
+Templates
+
+Relationships
+
+Indexes
+
+Foreign keys
+
+Row level security
+
+Ensure all data persists correctly.
+
+No fake data.
+
+No hardcoded examples.
+
+---
+
+## Phase 5 — Council Engine Validation
+
+Verify complete council flow:
+
+User submits question
+
+↓
+
+Quota validation
+
+↓
+
+Models run
+
+↓
+
+Responses collected
+
+↓
+
+Consensus analysis
+
+↓
+
+Conflict analysis
+
+↓
+
+Decision confidence generated
+
+↓
+
+Action plan generated
+
+↓
+
+Report saved
+
+↓
+
+History updated
+
+↓
+
+Usage deducted
+
+↓
+
+Result displayed
+
+Handle:
+
+timeouts
+
+empty responses
+
+API failures
+
+partial failures
+
+rate limits
+
+network interruptions
+
+gracefully.
+
+---
+
+## Phase 6 — Usage System
+
+Verify:
+
+Free users
+
+Pro users
+
+Credit tracking
+
+Session limits
+
+Monthly resets
+
+Usage display
+
+Upgrade prompts
+
+Users should never bypass limits.
+
+---
+
+## Phase 7 — Export System
+
+Verify:
+
+PDF export
+
+Report export
+
+Decision export
+
+History export
+
+Ensure exported files contain real report data.
+
+No placeholders.
+
+---
+
+## Phase 8 — Decision Memory
+
+Verify:
+
+Save decision
+
+Edit decision
+
+Delete decision
+
+Search decision
+
+Outcome tracking
+
+History retrieval
+
+Everything must persist correctly.
+
+---
+
+## Phase 9 — Billing System
+
+Verify:
+
+Plan upgrades
+
+Subscription changes
+
+Payment success
+
+Payment failure
+
+Billing history
+
+Usage synchronization
+
+Cancel subscription
+
+Downgrade plan
+
+Refund edge cases
+
+If billing is not yet implemented:
+
+Prepare production-ready integration structure.
+
+---
+
+## Phase 10 — Analytics
+
+Verify tracking for:
+
+Signups
+
+Council runs
+
+Reports generated
+
+Exports
+
+Decision saves
+
+Upgrade clicks
+
+Retention events
+
+Store data correctly.
+
+---
+
+## Phase 11 — Security Audit
+
+Verify:
+
+Authentication security
+
+Authorization
+
+API protection
+
+Input validation
+
+SQL injection protection
+
+Prompt injection handling
+
+Rate limiting
+
+Abuse prevention
+
+Sensitive data protection
+
+Supabase security
+
+RLS enforcement
+
+Fix vulnerabilities.
+
+---
+
+## Phase 12 — Error Handling
+
+Every failure state must have:
+
+User-friendly message
+
+Retry mechanism
+
+Logging
+
+Fallback behavior
+
+No white screens.
+
+No crashes.
+
+---
+
+## Phase 13 — Performance Audit
+
+Measure:
+
+Initial load
+
+Council execution
+
+Database queries
+
+API latency
+
+Bundle size
+
+Rendering performance
+
+Optimize bottlenecks.
+
+---
+
+## Phase 14 — Production Readiness
+
+Create final checklist:
+
+Authentication
+
+Database
+
+Council engine
+
+Exports
+
+Usage limits
+
+Billing
+
+Analytics
+
+Security
+
+Performance
+
+Mobile responsiveness
+
+Deployment
+
+Mark every item:
+
+PASS
+
+WARNING
+
+FAIL
+
+Fix all FAIL items automatically.
+
+Goal:
+
+Convert Council from a UI prototype into a fully functioning production-ready SaaS where every page, workflow, backend process, database operation, and user interaction works correctly.
