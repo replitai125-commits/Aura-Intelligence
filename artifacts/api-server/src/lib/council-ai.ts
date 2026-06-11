@@ -386,7 +386,32 @@ Produce a JSON object with this EXACT structure. The summary must be the primary
     "ASSUMPTION: [a specific question examining a hidden assumption — name it precisely]",
     "EVIDENCE: [a specific question targeting missing evidence — name exactly what is needed and why]",
     "SCENARIO: [a specific question about an unconsidered scenario — name the concrete scenario]"
-  ]
+  ],
+
+  "executiveSummary": {
+    "recommendation": "One direct sentence: what should they do",
+    "confidence": "High / Medium / Low",
+    "biggestRisk": "The single most important risk factor they should watch",
+    "nextAction": "The very first concrete action to take today — specific and actionable"
+  },
+
+  "riskLevel": "Low | Medium | High",
+
+  "questionQuality": {
+    "score": 78,
+    "strengths": ["What is clear and strong about the question — be specific"],
+    "gaps": ["What context is missing that would meaningfully improve the answer — be specific"]
+  },
+
+  "scenarioAnalysis": {
+    "bestCase": "If key assumptions hold, tailwinds materialize, and execution is strong: concrete outcome in 1-2 sentences",
+    "expectedCase": "Most likely outcome given current context, average execution, and realistic constraints: 1-2 sentences",
+    "worstCase": "If key risks materialize, assumptions fail, or execution is poor: concrete outcome and what to watch for"
+  },
+
+  "contrarianView": "The strongest, most compelling argument AGAINST the council's primary recommendation. Steel-man it. What would a well-reasoned critic say? Be direct and specific — do not soften this.",
+
+  "benchmarkContext": "How do similar companies, founders, or decision-makers typically handle this type of decision? Does the council recommendation align with or diverge from common practice — and why? 1-2 sentences, specific to this domain."
 }
 
 Critical requirements:
@@ -489,7 +514,7 @@ export async function runCouncilAnalysis(
   let synthesisFull = "";
   const synthesisStream = await openai.chat.completions.create({
     model: "gpt-4.1",
-    max_completion_tokens: 1500,
+    max_completion_tokens: 2200,
     messages: [
       {
         role: "user",

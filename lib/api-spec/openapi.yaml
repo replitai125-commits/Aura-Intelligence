@@ -505,6 +505,59 @@ components:
           type: array
           items:
             type: string
+        riskLevel:
+          type: string
+          enum: [Low, Medium, High]
+        executiveSummary:
+          type: object
+          properties:
+            recommendation:
+              type: string
+            confidence:
+              type: string
+            biggestRisk:
+              type: string
+            nextAction:
+              type: string
+          required:
+            - recommendation
+            - confidence
+            - biggestRisk
+            - nextAction
+        questionQuality:
+          type: object
+          properties:
+            score:
+              type: integer
+            strengths:
+              type: array
+              items:
+                type: string
+            gaps:
+              type: array
+              items:
+                type: string
+          required:
+            - score
+            - strengths
+            - gaps
+        scenarioAnalysis:
+          type: object
+          properties:
+            bestCase:
+              type: string
+            expectedCase:
+              type: string
+            worstCase:
+              type: string
+          required:
+            - bestCase
+            - expectedCase
+            - worstCase
+        contrarianView:
+          type: string
+        benchmarkContext:
+          type: string
         createdAt:
           type: string
           format: date-time

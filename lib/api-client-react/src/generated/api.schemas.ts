@@ -114,6 +114,34 @@ export interface DisagreementPoint {
   reason: string;
 }
 
+export type CouncilSynthesisRiskLevel = typeof CouncilSynthesisRiskLevel[keyof typeof CouncilSynthesisRiskLevel];
+
+
+export const CouncilSynthesisRiskLevel = {
+  Low: 'Low',
+  Medium: 'Medium',
+  High: 'High',
+} as const;
+
+export type CouncilSynthesisExecutiveSummary = {
+  recommendation: string;
+  confidence: string;
+  biggestRisk: string;
+  nextAction: string;
+};
+
+export type CouncilSynthesisQuestionQuality = {
+  score: number;
+  strengths: string[];
+  gaps: string[];
+};
+
+export type CouncilSynthesisScenarioAnalysis = {
+  bestCase: string;
+  expectedCase: string;
+  worstCase: string;
+};
+
 export interface DecisionOption {
   condition: string;
   recommendation: string;
@@ -136,6 +164,12 @@ export interface CouncilSynthesis {
   whatWouldChangeAnswer: string[];
   followUpQuestions: string[];
   actionPlan: string[];
+  riskLevel?: CouncilSynthesisRiskLevel;
+  executiveSummary?: CouncilSynthesisExecutiveSummary;
+  questionQuality?: CouncilSynthesisQuestionQuality;
+  scenarioAnalysis?: CouncilSynthesisScenarioAnalysis;
+  contrarianView?: string;
+  benchmarkContext?: string;
   createdAt: string;
 }
 

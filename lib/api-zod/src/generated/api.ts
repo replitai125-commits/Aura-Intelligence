@@ -100,6 +100,25 @@ export const GetCouncilSessionResponse = zod.object({
   "whatWouldChangeAnswer": zod.array(zod.string()),
   "followUpQuestions": zod.array(zod.string()),
   "actionPlan": zod.array(zod.string()),
+  "riskLevel": zod.enum(['Low', 'Medium', 'High']).optional(),
+  "executiveSummary": zod.object({
+  "recommendation": zod.string(),
+  "confidence": zod.string(),
+  "biggestRisk": zod.string(),
+  "nextAction": zod.string()
+}).optional(),
+  "questionQuality": zod.object({
+  "score": zod.number(),
+  "strengths": zod.array(zod.string()),
+  "gaps": zod.array(zod.string())
+}).optional(),
+  "scenarioAnalysis": zod.object({
+  "bestCase": zod.string(),
+  "expectedCase": zod.string(),
+  "worstCase": zod.string()
+}).optional(),
+  "contrarianView": zod.string().optional(),
+  "benchmarkContext": zod.string().optional(),
   "createdAt": zod.coerce.date()
 }),zod.null()]).optional(),
   "createdAt": zod.coerce.date(),

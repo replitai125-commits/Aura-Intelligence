@@ -5,6 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CouncilSynthesisExecutiveSummary } from './councilSynthesisExecutiveSummary';
+import type { CouncilSynthesisQuestionQuality } from './councilSynthesisQuestionQuality';
+import type { CouncilSynthesisRiskLevel } from './councilSynthesisRiskLevel';
+import type { CouncilSynthesisScenarioAnalysis } from './councilSynthesisScenarioAnalysis';
 import type { DecisionOption } from './decisionOption';
 import type { DisagreementPoint } from './disagreementPoint';
 import type { ModelContribution } from './modelContribution';
@@ -26,5 +30,11 @@ export interface CouncilSynthesis {
   whatWouldChangeAnswer: string[];
   followUpQuestions: string[];
   actionPlan: string[];
+  riskLevel?: CouncilSynthesisRiskLevel;
+  executiveSummary?: CouncilSynthesisExecutiveSummary;
+  questionQuality?: CouncilSynthesisQuestionQuality;
+  scenarioAnalysis?: CouncilSynthesisScenarioAnalysis;
+  contrarianView?: string;
+  benchmarkContext?: string;
   createdAt: Date;
 }

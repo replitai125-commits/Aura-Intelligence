@@ -1,0 +1,255 @@
+Act as a senior SaaS product architect, conversion expert, and B2B product strategist.
+
+Perform a final pre-launch optimization pass on the Council platform.
+
+Do NOT redesign the UI.
+
+Keep the existing branding, colors, typography, and layout.
+
+Focus only on improvements that increase perceived value, trust, retention, and paid conversion.
+
+---
+
+## 1. Add Decision ROI Section
+
+Every completed council report should display:
+
+Decision Value
+
+Estimated Time Saved:
+X hours
+
+Research Sources Compared:
+3 expert models
+
+Risk Reduction:
+Low / Medium / High
+
+Decision Confidence:
+XX/100
+
+Purpose:
+
+Make users feel they received measurable value.
+
+---
+
+## 2. Add Executive Summary Mode
+
+At the top of every completed report add:
+
+Executive Summary (30 Second Read)
+
+Include:
+
+* Recommendation
+* Confidence
+* Biggest Risk
+* Next Action
+
+This should fit on a single screen.
+
+Many users will never read the full report.
+
+---
+
+## 3. Add Follow-Up Intelligence
+
+After every report generate:
+
+Recommended Follow-Up Questions
+
+Examples:
+
+* What assumptions are most likely wrong?
+* What would a competitor do?
+* What is the fastest path?
+* What is the lowest-risk option?
+
+One-click follow-up generation.
+
+Increase engagement and session depth.
+
+---
+
+## 4. Add Decision Journal
+
+Inside Decision Memory store:
+
+Question
+
+Recommendation
+
+Confidence
+
+Decision Taken
+
+Outcome
+
+Lessons Learned
+
+Users can revisit past decisions.
+
+Purpose:
+
+Increase retention and long-term value.
+
+---
+
+## 5. Add Confidence Explanation
+
+When displaying confidence score include:
+
+Why Confidence Is Not Higher
+
+Example:
+
+Confidence reduced due to:
+
+* Missing customer data
+* Limited market evidence
+* Assumptions not verified
+
+Build trust through transparency.
+
+---
+
+## 6. Add Benchmark Layer
+
+When relevant:
+
+Compare recommendation against common industry behavior.
+
+Example:
+
+Most SaaS startups validate before fundraising.
+
+Council recommendation aligns with this pattern.
+
+This makes recommendations feel more authoritative.
+
+---
+
+## 7. Add Report Quality Score
+
+Score the quality of the user's input.
+
+Examples:
+
+Question Quality:
+92/100
+
+Strong:
+
+* Clear objective
+* Clear constraints
+
+Missing:
+
+* Budget
+* Timeline
+
+Encourage better prompts.
+
+Improves output quality.
+
+---
+
+## 8. Add Scenario Analysis
+
+Generate:
+
+Best Case
+
+Expected Case
+
+Worst Case
+
+For important decisions.
+
+Users love scenario planning.
+
+Huge perceived value increase.
+
+---
+
+## 9. Add Contrarian View
+
+Create a section:
+
+Strongest Argument Against This Recommendation
+
+Force the council to challenge itself.
+
+Increases trust dramatically.
+
+---
+
+## 10. Add Pre-Launch Analytics
+
+Track:
+
+* Signups
+* First council run
+* Completion rate
+* Follow-up rate
+* Saved decisions
+* Upgrade clicks
+* Export clicks
+* Retention
+
+Create admin dashboard.
+
+No fake metrics.
+
+Real data only.
+
+---
+
+## 11. Add Onboarding Flow
+
+First-time users should answer:
+
+* Founder
+* Product Manager
+* Consultant
+* Agency Owner
+* Investor
+* Other
+
+Use this to personalize examples and templates.
+
+---
+
+## 12. Improve Empty States
+
+Replace blank states with:
+
+Example decisions
+
+Example reports
+
+Example outcomes
+
+Every screen should educate and market simultaneously.
+
+---
+
+## 13. Add Launch Readiness Review
+
+Audit the entire product for:
+
+* Broken states
+* Loading issues
+* Error handling
+* Empty states
+* Mobile responsiveness
+* Upgrade flow
+* Authentication flow
+* Export flow
+
+Create fixes where needed.
+
+Goal:
+
+Make Council feel like a premium decision intelligence platform capable of charging subscriptions immediately after launch.

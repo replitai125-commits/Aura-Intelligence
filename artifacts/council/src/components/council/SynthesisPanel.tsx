@@ -5,7 +5,9 @@ import {
   ArrowRight, MessageSquarePlus, Activity,
   Target, Brain, Zap, Scale, ChevronDown,
   TrendingUp, Crosshair, Shield, HelpCircle, RouteIcon,
-  AlertCircle, FileQuestion, Clock
+  AlertCircle, FileQuestion, Clock, TrendingDown,
+  ThumbsDown, Info, Gauge, Star, BarChart2,
+  BookOpen, MessageCircle
 } from "lucide-react";
 import type {
   CouncilSynthesis, DecisionOption, DisagreementPoint,
@@ -16,6 +18,32 @@ import { cn } from "@/lib/utils";
 interface SynthesisPanelProps {
   synthesis: CouncilSynthesis;
   onFollowUpClick?: (query: string) => void;
+}
+
+/* ── Local extended type for new optional fields ── */
+interface SynthesisExtended extends CouncilSynthesis {
+  confidenceScore?: number;
+  confidenceLabel?: string;
+  confidenceExplanation?: string;
+  riskLevel?: "Low" | "Medium" | "High";
+  executiveSummary?: {
+    recommendation: string;
+    confidence: string;
+    biggestRisk: string;
+    nextAction: string;
+  };
+  questionQuality?: {
+    score: number;
+    strengths: string[];
+    gaps: string[];
+  };
+  scenarioAnalysis?: {
+    bestCase: string;
+    expectedCase: string;
+    worstCase: string;
+  };
+  contrarianView?: string;
+  benchmarkContext?: string;
 }
 
 /* ── helpers ── */
@@ -82,17 +110,16 @@ function ExpandableSection({
           )}
         />
       </button>
-      <AnimatePresence initial={false}>
+      <AnimatePresence>
         {open && (
           <motion.div
-            key="content"
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            style={{ overflow: "hidden" }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="overflow-hidden"
           >
-            <div className="px-5 pb-5 pt-1 border-t border-border/60">
+            <div className="px-5 pb-4">
               {children}
             </div>
           </motion.div>
@@ -102,130 +129,141 @@ function ExpandableSection({
   );
 }
 
-const MODEL_ICONS: Record<string, React.ElementType> = {
-  Analyst: Target,
-  Strategist: Brain,
-  Synthesizer: Zap,
-};
-const MODEL_COLORS: Record<string, string> = {
-  Analyst: "text-sky-500 dark:text-sky-400",
-  Strategist: "text-violet-500 dark:text-violet-400",
-  Synthesizer: "text-emerald-500 dark:text-emerald-400",
-};
-const MODEL_BG: Record<string, string> = {
-  Analyst: "bg-sky-50 dark:bg-sky-400/10 border-sky-200 dark:border-sky-400/20",
-  Strategist: "bg-violet-50 dark:bg-violet-400/10 border-violet-200 dark:border-violet-400/20",
-  Synthesizer: "bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20",
-};
-
-const DECISION_PATHS = [
-  { key: "ifPrioritizingSpeed" as const, label: "Speed Matters", icon: Zap, color: "text-amber-500 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-500/5 border-amber-200 dark:border-amber-500/20" },
-  { key: "ifPrioritizingAccuracy" as const, label: "Accuracy Matters", icon: Target, color: "text-sky-500 dark:text-sky-400", bg: "bg-sky-50 dark:bg-sky-500/5 border-sky-200 dark:border-sky-500/20" },
-  { key: "ifPrioritizingLowRisk" as const, label: "Lowest Risk", icon: CheckCircle2, color: "text-emerald-500 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-500/5 border-emerald-200 dark:border-emerald-500/20" },
-  { key: "ifPrioritizingUpside" as const, label: "Maximum Upside", icon: TrendingUp, color: "text-violet-500 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/5 border-violet-200 dark:border-violet-500/20" },
-  { key: "ifPrioritizingExecution" as const, label: "Cash Is Limited", icon: Crosshair, color: "text-orange-500 dark:text-orange-400", bg: "bg-orange-50 dark:bg-orange-500/5 border-orange-200 dark:border-orange-500/20" },
-];
-
-/* ── Confidence Score Widget ── */
 function ConfidenceScore({ score, label, explanation }: {
   score: number; label: string; explanation?: string;
 }) {
-  const clampedScore = Math.max(0, Math.min(100, score));
-  const isHigh = clampedScore >= 80;
-  const isMed = clampedScore >= 60 && clampedScore < 80;
-
-  const barColor = isHigh
-    ? "bg-emerald-500 dark:bg-emerald-400"
-    : isMed
-    ? "bg-amber-500 dark:bg-amber-400"
-    : "bg-red-500 dark:bg-red-400";
-
-  const scoreColor = isHigh
-    ? "text-emerald-600 dark:text-emerald-400"
-    : isMed
-    ? "text-amber-600 dark:text-amber-400"
-    : "text-red-600 dark:text-red-400";
-
-  const borderColor = isHigh
-    ? "border-emerald-200 dark:border-emerald-500/30"
-    : isMed
-    ? "border-amber-200 dark:border-amber-500/30"
-    : "border-red-200 dark:border-red-500/30";
-
-  const bgColor = isHigh
-    ? "bg-emerald-50/60 dark:bg-emerald-500/5"
-    : isMed
-    ? "bg-amber-50/60 dark:bg-amber-500/5"
-    : "bg-red-50/60 dark:bg-red-500/5";
+  const color =
+    score >= 80 ? "text-emerald-600 dark:text-emerald-400"
+    : score >= 60 ? "text-amber-600 dark:text-amber-400"
+    : "text-destructive";
+  const bg =
+    score >= 80 ? "bg-emerald-50 dark:bg-emerald-500/8 border-emerald-200 dark:border-emerald-500/25"
+    : score >= 60 ? "bg-amber-50 dark:bg-amber-500/8 border-amber-200 dark:border-amber-500/25"
+    : "bg-destructive/5 border-destructive/25";
+  const barColor =
+    score >= 80 ? "bg-emerald-500"
+    : score >= 60 ? "bg-amber-500"
+    : "bg-destructive";
 
   return (
-    <div className={cn("rounded-xl border overflow-hidden", borderColor, bgColor)}>
-      <div className="px-5 py-4">
-        <div className="flex items-start justify-between gap-4 mb-3">
-          <div className="flex items-center gap-2">
-            <div className={cn("flex items-center justify-center w-7 h-7 rounded-lg", isHigh ? "bg-emerald-100 dark:bg-emerald-500/15" : isMed ? "bg-amber-100 dark:bg-amber-500/15" : "bg-red-100 dark:bg-red-500/15")}>
-              <Shield className={cn("h-3.5 w-3.5", scoreColor)} />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-foreground uppercase tracking-wider">Decision Confidence</div>
-              <div className="text-[11px] text-muted-foreground">Based on consensus, evidence quality &amp; assumptions</div>
-            </div>
-          </div>
-          <div className="text-right shrink-0">
-            <span className={cn("text-3xl font-bold font-mono", scoreColor)}>{clampedScore}</span>
-            <span className="text-sm text-muted-foreground font-mono">/100</span>
-          </div>
+    <div className={cn("rounded-xl border p-5 space-y-3", bg)}>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <Shield className={cn("h-4 w-4", color)} />
+          <span className="text-sm font-semibold text-foreground">Decision Confidence</span>
         </div>
-        <div className="h-2 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
-          <motion.div
-            className={cn("h-full rounded-full", barColor)}
-            initial={{ width: 0 }}
-            animate={{ width: `${clampedScore}%` }}
-            transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 }}
-          />
+        <div className="flex items-center gap-2">
+          <span className={cn("text-2xl font-bold font-mono tabular-nums", color)}>{score}</span>
+          <span className="text-muted-foreground font-mono">/100</span>
+          <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full border", color,
+            score >= 80 ? "bg-emerald-100/60 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/30"
+            : score >= 60 ? "bg-amber-100/60 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/30"
+            : "bg-destructive/10 border-destructive/30"
+          )}>{label}</span>
         </div>
-        <div className="flex items-center justify-between mt-2">
-          <span className={cn("text-xs font-semibold", scoreColor)}>{label}</span>
-        </div>
-        {explanation && (
-          <p className="text-xs text-muted-foreground mt-2 leading-relaxed border-t border-border/40 pt-2">
-            {explanation}
-          </p>
-        )}
       </div>
+      <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+        <motion.div
+          className={cn("h-full rounded-full", barColor)}
+          initial={{ width: 0 }}
+          animate={{ width: `${score}%` }}
+          transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 }}
+        />
+      </div>
+      {explanation && (
+        <div className="flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
+          <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-60" />
+          <span>{explanation}</span>
+        </div>
+      )}
     </div>
   );
+}
+
+/* ── Model icon/color maps ── */
+const MODEL_ICONS: Record<string, React.ElementType> = {
+  Analyst: Target,
+  Strategist: TrendingUp,
+  Synthesizer: Zap,
+};
+const MODEL_COLORS: Record<string, string> = {
+  Analyst: "text-blue-500",
+  Strategist: "text-violet-500",
+  Synthesizer: "text-amber-500",
+};
+const MODEL_BG: Record<string, string> = {
+  Analyst: "bg-blue-50/50 dark:bg-blue-500/5 border-blue-200 dark:border-blue-500/20",
+  Strategist: "bg-violet-50/50 dark:bg-violet-500/5 border-violet-200 dark:border-violet-500/20",
+  Synthesizer: "bg-amber-50/50 dark:bg-amber-500/5 border-amber-200 dark:border-amber-500/20",
+};
+
+/* ── Decision path config ── */
+const DECISION_PATHS = [
+  { key: "ifPrioritizingSpeed" as const, label: "Speed", icon: Zap, color: "text-amber-500", bg: "bg-amber-50/50 dark:bg-amber-500/5 border-amber-200 dark:border-amber-500/20" },
+  { key: "ifPrioritizingAccuracy" as const, label: "Accuracy", icon: Crosshair, color: "text-blue-500", bg: "bg-blue-50/50 dark:bg-blue-500/5 border-blue-200 dark:border-blue-500/20" },
+  { key: "ifPrioritizingLowRisk" as const, label: "Low Risk", icon: Shield, color: "text-emerald-500", bg: "bg-emerald-50/50 dark:bg-emerald-500/5 border-emerald-200 dark:border-emerald-500/20" },
+  { key: "ifPrioritizingUpside" as const, label: "Upside", icon: TrendingUp, color: "text-violet-500", bg: "bg-violet-50/50 dark:bg-violet-500/5 border-violet-200 dark:border-violet-500/20" },
+  { key: "ifPrioritizingExecution" as const, label: "Execution", icon: Crosshair, color: "text-primary", bg: "bg-primary/5 border-primary/20" },
+] as const;
+
+/* ── Follow-up question category parser ── */
+const FU_CATEGORIES: Record<string, { color: string; bg: string; border: string; label: string }> = {
+  CONFLICT: { color: "text-amber-700 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-500/10", border: "border-amber-200 dark:border-amber-500/25", label: "Conflict" },
+  ASSUMPTION: { color: "text-violet-700 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/10", border: "border-violet-200 dark:border-violet-500/25", label: "Assumption" },
+  EVIDENCE: { color: "text-blue-700 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-500/10", border: "border-blue-200 dark:border-blue-500/25", label: "Evidence" },
+  SCENARIO: { color: "text-emerald-700 dark:text-emerald-400", bg: "bg-emerald-50 dark:bg-emerald-500/10", border: "border-emerald-200 dark:border-emerald-500/25", label: "Scenario" },
+};
+
+function parseFollowUpQuestion(q: string): { category: string | null; text: string } {
+  const match = q.match(/^(CONFLICT|ASSUMPTION|EVIDENCE|SCENARIO):\s*(.*)/s);
+  if (match) return { category: match[1], text: match[2].replace(/^\[|\]$/g, "").trim() };
+  return { category: null, text: q };
 }
 
 /* ── main component ── */
 
 export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelProps) {
-  const disagreements: DisagreementPoint[] = (synthesis.disagreementPoints as DisagreementPoint[] | undefined) ??
-    synthesis.disagreements.map((d: string) => ({ point: d, reason: "" }));
-  const modelContribs: ModelContribution[] = (synthesis.modelContributions as ModelContribution[] | undefined) ?? [];
-  const resolution: ResolutionEngine | null = synthesis.resolutionEngine as ResolutionEngine | null;
+  const s = synthesis as SynthesisExtended;
+
+  const disagreements: DisagreementPoint[] = (s.disagreementPoints as DisagreementPoint[] | undefined) ??
+    s.disagreements.map((d: string) => ({ point: d, reason: "" }));
+  const modelContribs: ModelContribution[] = (s.modelContributions as ModelContribution[] | undefined) ?? [];
+  const resolution: ResolutionEngine | null = s.resolutionEngine as ResolutionEngine | null;
 
   const estimatedHours = useMemo(() => {
     const base = 2.5;
     const bonus =
-      synthesis.agreements.length * 0.4 +
+      s.agreements.length * 0.4 +
       disagreements.length * 0.3 +
-      ((synthesis.actionPlan as unknown[])?.length ?? 0) * 0.2 +
-      ((synthesis.evidenceGaps as unknown[])?.length ?? 0) * 0.15;
-    const textNoise = (synthesis.summary.length % 13) / 65;
+      ((s.actionPlan as unknown[])?.length ?? 0) * 0.2 +
+      ((s.evidenceGaps as unknown[])?.length ?? 0) * 0.15;
+    const textNoise = (s.summary.length % 13) / 65;
     return Math.round((base + bonus + textNoise) * 10) / 10;
-  }, [synthesis, disagreements]);
+  }, [s, disagreements]);
 
-  const rawSynth = synthesis as unknown as Record<string, unknown>;
-  const confidenceScore = typeof rawSynth.confidenceScore === "number"
-    ? rawSynth.confidenceScore
-    : Math.min(95, Math.max(40, 60 + synthesis.agreements.length * 8 - disagreements.length * 5));
-  const confidenceLabel = typeof rawSynth.confidenceLabel === "string"
-    ? rawSynth.confidenceLabel
+  const confidenceScore = typeof s.confidenceScore === "number"
+    ? s.confidenceScore
+    : Math.min(95, Math.max(40, 60 + s.agreements.length * 8 - disagreements.length * 5));
+  const confidenceLabel = typeof s.confidenceLabel === "string"
+    ? s.confidenceLabel
     : confidenceScore >= 80 ? "High Confidence" : confidenceScore >= 60 ? "Medium Confidence" : "Low Confidence";
-  const confidenceExplanation = typeof rawSynth.confidenceExplanation === "string"
-    ? rawSynth.confidenceExplanation
+  const confidenceExplanation = typeof s.confidenceExplanation === "string"
+    ? s.confidenceExplanation
     : undefined;
+
+  const riskLevel = s.riskLevel;
+  const riskColor = riskLevel === "Low" ? "text-emerald-600 dark:text-emerald-400"
+    : riskLevel === "High" ? "text-destructive"
+    : "text-amber-600 dark:text-amber-400";
+  const riskBg = riskLevel === "Low" ? "bg-emerald-50 dark:bg-emerald-500/8 border-emerald-200 dark:border-emerald-500/20"
+    : riskLevel === "High" ? "bg-destructive/5 border-destructive/20"
+    : "bg-amber-50 dark:bg-amber-500/8 border-amber-200 dark:border-amber-500/20";
+
+  const execSummary = s.executiveSummary;
+  const qQuality = s.questionQuality;
+  const scenarios = s.scenarioAnalysis;
+  const contrarianView = s.contrarianView;
+  const benchmarkContext = s.benchmarkContext;
 
   return (
     <motion.div
@@ -235,7 +273,53 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
       className="space-y-4"
     >
 
-      {/* ── 1. Final Recommendation (hero) ── */}
+      {/* ── Executive Summary (30-second read) ── */}
+      {execSummary && (
+        <ExpandableSection
+          icon={BookOpen}
+          label="Executive Summary"
+          sublabel="30-second read — everything you need to decide"
+          defaultOpen={true}
+          storageKey="council-section-exec-summary"
+          wrapperClassName="border-primary/30 bg-primary/5"
+          headerClassName="bg-primary/5"
+        >
+          <div className="space-y-3 mt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-card border border-border/60">
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Recommendation</div>
+                  <p className="text-xs text-foreground leading-relaxed">{execSummary.recommendation}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-card border border-border/60">
+                <Shield className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Confidence</div>
+                  <p className="text-xs text-foreground leading-relaxed">{execSummary.confidence} · {confidenceScore}/100</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50/60 dark:bg-amber-500/8 border border-amber-200 dark:border-amber-500/20">
+                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Biggest Risk</div>
+                  <p className="text-xs text-foreground leading-relaxed">{execSummary.biggestRisk}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-card border border-border/60">
+                <ArrowRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Next Action</div>
+                  <p className="text-xs text-foreground leading-relaxed">{execSummary.nextAction}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </ExpandableSection>
+      )}
+
+      {/* ── Final Recommendation (hero) ── */}
       <div className="relative rounded-xl border border-primary/30 bg-card overflow-hidden shadow-sm">
         <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-primary via-accent to-emerald-500" />
         <div className="px-6 py-5">
@@ -249,48 +333,60 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
             </div>
           </div>
           <p className="text-base leading-relaxed text-foreground font-medium">
-            {synthesis.summary}
+            {s.summary}
           </p>
         </div>
       </div>
 
-      {/* ── 2. Decision Confidence Score ── */}
+      {/* ── Decision Confidence Score ── */}
       <ConfidenceScore
         score={confidenceScore}
         label={confidenceLabel}
         explanation={confidenceExplanation}
       />
 
-      {/* ── Research Time Saved ── */}
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* ── Decision ROI / Value Metrics ── */}
+      <div className="flex flex-wrap gap-2">
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5 text-primary/70 shrink-0" />
-          <span>Research time saved:</span>
-          <span className="font-bold text-foreground font-mono">{estimatedHours} hours</span>
+          <span>Research saved:</span>
+          <span className="font-bold text-foreground font-mono">{estimatedHours}h</span>
         </div>
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
           <Brain className="h-3.5 w-3.5 text-primary/70 shrink-0" />
-          <span>Sources analyzed:</span>
-          <span className="font-bold text-foreground font-mono">3 models</span>
+          <span>Models consulted:</span>
+          <span className="font-bold text-foreground font-mono">3</span>
+        </div>
+        {riskLevel && (
+          <div className={cn("flex items-center gap-2 px-3.5 py-2 rounded-lg border text-xs", riskBg, riskColor)}>
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span className="text-muted-foreground">Risk Level:</span>
+            <span className="font-bold font-mono">{riskLevel}</span>
+          </div>
+        )}
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
+          <Gauge className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+          <span>Confidence:</span>
+          <span className="font-bold text-foreground font-mono">{confidenceScore}/100</span>
         </div>
       </div>
 
-      {/* ── 3. Consensus Findings + 4. Key Disagreements — side by side ── */}
+      {/* ── Consensus Findings + Key Disagreements side by side ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <ExpandableSection
           icon={CheckCircle2}
           label="Consensus Findings"
           color="text-emerald-600 dark:text-emerald-400"
-          sublabel={`${synthesis.agreements.length} point${synthesis.agreements.length !== 1 ? "s" : ""} of agreement`}
+          sublabel={`${s.agreements.length} point${s.agreements.length !== 1 ? "s" : ""} of agreement`}
           defaultOpen={true}
           storageKey="council-section-consensus"
           wrapperClassName="border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-500/5"
         >
-          {synthesis.agreements.length === 0 ? (
+          {s.agreements.length === 0 ? (
             <p className="text-xs text-muted-foreground italic mt-3">No clear consensus detected.</p>
           ) : (
             <ul className="space-y-2 mt-3">
-              {synthesis.agreements.map((item: string, i: number) => (
+              {s.agreements.map((item: string, i: number) => (
                 <li key={i} className="flex items-start gap-2 text-sm text-foreground/85">
                   <span className="text-emerald-500 dark:text-emerald-400 mt-1 shrink-0">✓</span>
                   {item}
@@ -328,19 +424,19 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       </div>
 
-      {/* ── 5. What Could Change This Recommendation? ── */}
-      {synthesis.whatWouldChangeAnswer && synthesis.whatWouldChangeAnswer.length > 0 && (
+      {/* ── What Could Change This Recommendation? ── */}
+      {s.whatWouldChangeAnswer && s.whatWouldChangeAnswer.length > 0 && (
         <ExpandableSection
           icon={AlertCircle}
           label="What Could Change This Recommendation?"
           color="text-violet-500 dark:text-violet-400"
-          count={synthesis.whatWouldChangeAnswer.length}
+          count={s.whatWouldChangeAnswer.length}
           defaultOpen={true}
           storageKey="council-section-change"
           wrapperClassName="border-violet-200 dark:border-violet-500/20 bg-violet-50/50 dark:bg-violet-500/5"
         >
           <ul className="space-y-2 mt-3">
-            {synthesis.whatWouldChangeAnswer.map((factor: string, i: number) => (
+            {s.whatWouldChangeAnswer.map((factor: string, i: number) => (
               <li key={i} className="flex items-start gap-2 text-sm text-foreground/85 p-3 rounded-lg bg-card border border-border/40">
                 <ArrowRight className="h-3.5 w-3.5 text-violet-400 mt-0.5 shrink-0" />
                 <span>{factor}</span>
@@ -350,7 +446,54 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── 6. Decision Paths (was Resolution Engine) ── */}
+      {/* ── Scenario Analysis (Best / Expected / Worst) ── */}
+      {scenarios && (
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-border/60 bg-muted/20">
+            <SectionLabel icon={BarChart2} label="Scenario Analysis" color="text-primary"
+              sublabel="Best, expected, and worst case projections" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-border/60">
+            <div className="p-4 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Best Case</span>
+              </div>
+              <p className="text-xs text-foreground/80 leading-relaxed">{scenarios.bestCase}</p>
+            </div>
+            <div className="p-4 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <Activity className="h-3.5 w-3.5 text-primary" />
+                <span className="text-xs font-semibold text-primary">Expected Case</span>
+              </div>
+              <p className="text-xs text-foreground/80 leading-relaxed">{scenarios.expectedCase}</p>
+            </div>
+            <div className="p-4 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <TrendingDown className="h-3.5 w-3.5 text-destructive" />
+                <span className="text-xs font-semibold text-destructive">Worst Case</span>
+              </div>
+              <p className="text-xs text-foreground/80 leading-relaxed">{scenarios.worstCase}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Contrarian View ── */}
+      {contrarianView && (
+        <div className="rounded-xl border border-amber-300/60 dark:border-amber-500/25 bg-amber-50/40 dark:bg-amber-500/5 overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-amber-200/60 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/8">
+            <SectionLabel icon={ThumbsDown} label="Strongest Argument Against"
+              sublabel="Why a well-reasoned critic would disagree"
+              color="text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="px-5 py-4">
+            <p className="text-sm text-foreground/85 leading-relaxed">{contrarianView}</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Decision Paths ── */}
       {resolution && (
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-5 py-4 border-b border-border/60 bg-muted/20">
@@ -399,13 +542,13 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* ── 7. Recommended Action Plan — always visible ── */}
-      {synthesis.actionPlan && synthesis.actionPlan.length > 0 && (
+      {/* ── Recommended Action Plan ── */}
+      {s.actionPlan && s.actionPlan.length > 0 && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 space-y-4">
           <SectionLabel icon={CheckCircle2} label="Recommended Action Plan" color="text-primary"
             sublabel="Concrete next steps" />
           <ol className="space-y-2.5 mt-1">
-            {synthesis.actionPlan.map((step: string, i: number) => (
+            {s.actionPlan.map((step: string, i: number) => (
               <li key={i} className="flex items-start gap-3">
                 <div className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-primary/15 text-primary text-xs font-mono font-semibold border border-primary/20">
                   {i + 1}
@@ -417,18 +560,29 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* ── 8. Non-obvious Insights (was Unique Insights) ── */}
-      {synthesis.uniqueInsights && synthesis.uniqueInsights.length > 0 && (
+      {/* ── Benchmark Context ── */}
+      {benchmarkContext && (
+        <div className="flex items-start gap-3 px-4 py-3.5 rounded-xl border border-border/60 bg-muted/20">
+          <Star className="h-4 w-4 text-primary/60 shrink-0 mt-0.5" />
+          <div>
+            <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Industry Benchmark</div>
+            <p className="text-xs text-foreground/80 leading-relaxed">{benchmarkContext}</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Non-obvious Insights ── */}
+      {s.uniqueInsights && s.uniqueInsights.length > 0 && (
         <ExpandableSection
           icon={Lightbulb}
           label="Non-obvious Insights"
           color="text-violet-500 dark:text-violet-400"
-          count={synthesis.uniqueInsights.length}
+          count={s.uniqueInsights.length}
           defaultOpen={false}
           storageKey="council-section-insights"
         >
           <ul className="space-y-2 mt-3">
-            {synthesis.uniqueInsights.map((insight: string, i: number) => (
+            {s.uniqueInsights.map((insight: string, i: number) => (
               <li key={i} className="flex items-start gap-2 text-sm text-foreground/85 p-3 rounded-lg bg-muted/40 border border-border/50">
                 <Lightbulb className="h-3.5 w-3.5 text-violet-400 mt-0.5 shrink-0" />
                 {insight}
@@ -438,19 +592,19 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── 9. What We Still Don't Know (was Evidence Gaps) ── */}
-      {synthesis.evidenceGaps.length > 0 && (
+      {/* ── What We Still Don't Know ── */}
+      {s.evidenceGaps.length > 0 && (
         <ExpandableSection
           icon={FileQuestion}
           label="What We Still Don't Know"
           color="text-orange-500 dark:text-orange-400"
-          count={synthesis.evidenceGaps.length}
+          count={s.evidenceGaps.length}
           defaultOpen={false}
           storageKey="council-section-evidence-gaps"
           wrapperClassName="border-orange-200 dark:border-orange-500/20"
         >
           <ul className="space-y-1.5 mt-3">
-            {synthesis.evidenceGaps.map((gap: string, i: number) => (
+            {s.evidenceGaps.map((gap: string, i: number) => (
               <li key={i} className="flex items-start gap-2 text-sm">
                 <XCircle className="h-3.5 w-3.5 text-orange-400 mt-0.5 shrink-0" />
                 <span className="text-foreground/80">{gap}</span>
@@ -460,18 +614,66 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── 10. Decision Matrix — collapsed ── */}
-      {synthesis.decisionMatrix && synthesis.decisionMatrix.length > 0 && (
+      {/* ── Question Quality Score ── */}
+      {qQuality && (
+        <ExpandableSection
+          icon={Gauge}
+          label={`Question Quality: ${qQuality.score}/100`}
+          sublabel="How well-defined your question was — better questions → better answers"
+          defaultOpen={false}
+          storageKey="council-section-question-quality"
+        >
+          <div className="mt-3 space-y-3">
+            <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+              <div
+                className={cn("h-full rounded-full",
+                  qQuality.score >= 80 ? "bg-emerald-500" : qQuality.score >= 60 ? "bg-amber-500" : "bg-destructive"
+                )}
+                style={{ width: `${qQuality.score}%` }}
+              />
+            </div>
+            {qQuality.strengths.length > 0 && (
+              <div>
+                <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1.5">✓ What worked</div>
+                <ul className="space-y-1">
+                  {qQuality.strengths.map((s: string, i: number) => (
+                    <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
+                      {s}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {qQuality.gaps.length > 0 && (
+              <div>
+                <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">✗ To improve next time</div>
+                <ul className="space-y-1">
+                  {qQuality.gaps.map((g: string, i: number) => (
+                    <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
+                      <AlertTriangle className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
+                      {g}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </ExpandableSection>
+      )}
+
+      {/* ── Decision Matrix ── */}
+      {s.decisionMatrix && s.decisionMatrix.length > 0 && (
         <ExpandableSection
           icon={Scale}
           label="Decision Matrix"
           color="text-primary"
-          count={synthesis.decisionMatrix.length}
+          count={s.decisionMatrix.length}
           defaultOpen={false}
           storageKey="council-section-decision-matrix"
         >
           <div className="mt-3 space-y-2">
-            {synthesis.decisionMatrix.map((option: DecisionOption, i: number) => (
+            {s.decisionMatrix.map((option: DecisionOption, i: number) => (
               <div key={i} className="flex gap-3 p-3 rounded-lg border border-border/60 bg-muted/20">
                 <div className="shrink-0">
                   <span className="text-xs font-mono text-primary/80 font-medium">{option.condition}</span>
@@ -486,7 +688,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── 11. Individual Model Contributions (at bottom) ── */}
+      {/* ── Individual Model Contributions ── */}
       {modelContribs.length > 0 && (
         <ExpandableSection
           icon={Brain}
@@ -516,28 +718,44 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── Follow-up Questions ── */}
-      {onFollowUpClick && synthesis.followUpQuestions && synthesis.followUpQuestions.length > 0 && (
+      {/* ── Follow-up Intelligence ── */}
+      {onFollowUpClick && s.followUpQuestions && s.followUpQuestions.length > 0 && (
         <div className="pt-2 border-t border-border/50">
-          <div className="flex items-center gap-1.5 mb-3">
-            <MessageSquarePlus className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="text-xs font-mono text-muted-foreground uppercase tracking-wider">
+          <div className="flex items-center gap-2 mb-3">
+            <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-mono">
               Deepen the analysis
             </span>
+            <span className="text-[10px] text-muted-foreground/60">— one-click follow-up</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {synthesis.followUpQuestions.map((q: string, i: number) => (
-              <button
-                key={i}
-                onClick={() => onFollowUpClick(q)}
-                className="text-left text-xs px-3 py-2 rounded-lg border border-border/60 bg-card text-foreground/80 hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all duration-150"
-              >
-                {q}
-              </button>
-            ))}
+            {s.followUpQuestions.map((q: string, i: number) => {
+              const { category, text } = parseFollowUpQuestion(q);
+              const style = category ? FU_CATEGORIES[category] : null;
+              return (
+                <button
+                  key={i}
+                  onClick={() => onFollowUpClick(text)}
+                  className={cn(
+                    "text-left text-xs px-3 py-2 rounded-lg border transition-all duration-150 max-w-sm",
+                    style
+                      ? cn(style.bg, style.border, style.color, "hover:brightness-95")
+                      : "border-border/60 bg-card text-foreground/80 hover:text-primary hover:border-primary/30 hover:bg-primary/5"
+                  )}
+                >
+                  {style && (
+                    <span className={cn("text-[10px] font-bold uppercase tracking-wider mr-1.5 opacity-70", style.color)}>
+                      {style.label}:
+                    </span>
+                  )}
+                  {text}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
+
     </motion.div>
   );
 }

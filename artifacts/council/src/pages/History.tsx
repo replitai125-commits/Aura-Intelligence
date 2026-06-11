@@ -11,9 +11,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { format, formatDistanceToNow } from "date-fns";
 import {
-  History as HistoryIcon, Trash2, ArrowRight, Search,
-  Filter, Loader2, TrendingUp, CheckCircle2, AlertCircle,
-  Clock
+  Brain, Trash2, ArrowRight, Search,
+  Filter, Loader2, CheckCircle2,
+  Clock, Sparkles, Target, Shield
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -75,11 +75,11 @@ export default function History() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <HistoryIcon className="h-6 w-6 text-primary" />
-              <h1 className="text-2xl font-bold tracking-tight">Session History</h1>
+              <Brain className="h-6 w-6 text-primary" />
+              <h1 className="text-2xl font-bold tracking-tight">Decision Memory</h1>
             </div>
             <p className="text-muted-foreground text-sm">
-              All past intelligence council sessions and their outcomes.
+              Every council you've run — searchable, revisitable, and decision-ready.
             </p>
           </div>
           {(sessions?.length ?? 0) > 0 && (
@@ -104,14 +104,32 @@ export default function History() {
             <p className="text-sm">Loading sessions…</p>
           </div>
         ) : !sessions || sessions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 rounded-xl border border-dashed border-border text-center">
-            <TrendingUp className="h-12 w-12 text-muted-foreground/30 mb-4" />
-            <p className="text-base font-semibold text-foreground mb-1">No sessions yet</p>
-            <p className="text-sm text-muted-foreground mb-6">
-              Your past council sessions will appear here.
-            </p>
+          <div className="rounded-xl border border-dashed border-border bg-muted/10 p-12 text-center space-y-6">
+            <div className="flex justify-center">
+              <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+                <Brain className="h-8 w-8 text-primary" />
+              </div>
+            </div>
+            <div>
+              <p className="text-base font-semibold text-foreground mb-1">Your decision memory starts here</p>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                Every council you run is stored here — with full recommendations, confidence scores, and action plans.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-4 text-xs text-muted-foreground">
+              {[
+                { icon: Target, label: "Decision recommendations" },
+                { icon: Shield, label: "Confidence scores" },
+                { icon: Sparkles, label: "Scenario analysis" },
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="flex items-center gap-1.5">
+                  <Icon className="h-3.5 w-3.5 text-primary/60" />
+                  {label}
+                </div>
+              ))}
+            </div>
             <Button size="sm" onClick={() => setLocation("/")}>
-              Run your first analysis
+              Run your first council
             </Button>
           </div>
         ) : (
