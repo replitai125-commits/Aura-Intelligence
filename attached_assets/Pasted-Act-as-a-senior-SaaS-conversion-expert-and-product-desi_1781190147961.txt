@@ -1,0 +1,304 @@
+Act as a senior SaaS conversion expert and product designer.
+
+Improve the Council Settings and Billing experience for maximum paid conversion while keeping the existing UI style, colors, typography, and layout.
+
+Do NOT redesign the page.
+
+Only make strategic UX improvements.
+
+---
+
+## 1. Replace "Buy More Credits"
+
+Remove:
+
+Buy More Credits
+
+Replace with:
+
+Upgrade to Pro
+
+or
+
+Unlock More Councils
+
+Use a prominent primary CTA button.
+
+Goal:
+Make the product feel like a SaaS subscription, not a credit marketplace.
+
+---
+
+## 2. Replace Credit Display
+
+Current:
+
+Credits Remaining
+Credits Used
+
+Replace with:
+
+Councils Remaining
+
+Example:
+
+0 / 5 Councils Remaining
+
+Display a visual progress bar.
+
+Examples:
+
+5/5 used
+
+3/5 used
+
+0/5 used
+
+Users should instantly understand their remaining usage.
+
+---
+
+## 3. Add Plan Overview Card
+
+Under Usage & Credits add:
+
+Current Plan
+
+FREE
+
+Includes:
+
+✓ 5 Council Sessions
+
+✓ Consensus Analysis
+
+✓ Decision Confidence
+
+✓ Action Plans
+
+Limitations:
+
+✗ PDF Exports
+
+✗ Decision Memory
+
+✗ Advanced Templates
+
+✗ Unlimited History
+
+Add Upgrade CTA.
+
+---
+
+## 4. Add Pro Plan Card
+
+Display next to or below Free plan.
+
+PRO
+
+Includes:
+
+✓ 100 Councils Per Month
+
+✓ PDF Exports
+
+✓ Decision Memory
+
+✓ Advanced Templates
+
+✓ Full History
+
+✓ Priority Processing
+
+✓ Future Premium Features
+
+Add:
+
+Upgrade to Pro
+
+button.
+
+Make this visually attractive.
+
+---
+
+## 5. Add Billing Section
+
+Create a dedicated section:
+
+Subscription & Billing
+
+Fields:
+
+Current Plan
+
+Usage This Month
+
+Next Renewal Date
+
+Upgrade Plan
+
+Manage Subscription
+
+Billing History
+
+Even if some features are placeholders initially.
+
+---
+
+## 6. Improve Zero Credits State
+
+When councils remaining reaches zero:
+
+Replace generic system message.
+
+Show:
+
+You've completed all free council sessions.
+
+Council has already helped analyze:
+
+• Startup decisions
+• Hiring decisions
+• Pricing decisions
+• Strategic decisions
+
+Upgrade to continue receiving:
+
+✓ Consensus Analysis
+
+✓ Confidence Scores
+
+✓ Decision Paths
+
+✓ Action Plans
+
+Display prominent Upgrade CTA.
+
+---
+
+## 7. Add Value Reminder
+
+Inside Usage & Credits section.
+
+Show:
+
+Average Council Session Saves
+2–5 Hours of Research
+
+Purpose:
+Increase perceived ROI.
+
+---
+
+## 8. Improve Data Section
+
+Rename:
+
+Export Data
+
+To:
+
+Export Decision History
+
+Description:
+
+Download your saved decisions, council reports, confidence scores, and recommendations.
+
+More understandable.
+
+---
+
+## 9. Hide Backend Language
+
+Remove:
+
+"backend coming soon"
+
+from user-facing interface.
+
+Replace with:
+
+Coming Soon
+
+or hide unfinished features entirely.
+
+Never expose internal development status.
+
+---
+
+## 10. Add Referral Program Card
+
+Create section:
+
+Invite Friends
+
+Give a friend access to Council.
+
+For every successful referral:
+
++3 Bonus Council Sessions
+
+Display referral link copy button.
+
+---
+
+## 11. Add Account Statistics
+
+Display:
+
+Total Councils Run
+
+Average Confidence Score
+
+Decisions Saved
+
+Reports Exported
+
+This makes the product feel valuable and established.
+
+---
+
+## 12. Improve Upgrade Messaging
+
+Every upgrade prompt should focus on outcomes.
+
+Avoid:
+
+"Buy More Credits"
+
+Use:
+
+Make Better Decisions Faster
+
+Unlock:
+
+✓ More Councils
+
+✓ Decision Memory
+
+✓ Exportable Reports
+
+✓ Advanced Analysis
+
+✓ Future Premium Features
+
+Focus on value, not credits.
+
+---
+
+## 13. Final UX Audit
+
+Review the entire settings page and improve:
+
+* spacing
+* typography hierarchy
+* mobile responsiveness
+* CTA visibility
+* conversion opportunities
+
+without changing the overall design language.
+
+Goal:
+
+Make Settings feel like a premium SaaS account and billing center rather than a simple profile page.
