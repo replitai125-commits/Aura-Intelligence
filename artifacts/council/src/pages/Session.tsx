@@ -146,37 +146,37 @@ export default function Session() {
 
   const loadingSteps: LoadStep[] = [
     {
-      label: "Dispatching query to 3 expert models",
+      label: "Query dispatched to 3 expert models",
       done: anyModelStarted,
       active: isProcessing && !anyModelStarted,
     },
     {
-      label: "Analyst analyzing",
-      done: modelStatuses[0] === "complete",
+      label: "Analyst evaluating evidence",
+      done: modelStatuses[0] === "complete" || modelStatuses[0] === "failed",
       active: modelStatuses[0] === "streaming",
     },
     {
-      label: "Strategist analyzing",
-      done: modelStatuses[1] === "complete",
+      label: "Strategist evaluating tradeoffs",
+      done: modelStatuses[1] === "complete" || modelStatuses[1] === "failed",
       active: modelStatuses[1] === "streaming",
     },
     {
-      label: "Synthesizer analyzing",
-      done: modelStatuses[2] === "complete",
+      label: "Synthesizer resolving conflicts",
+      done: modelStatuses[2] === "complete" || modelStatuses[2] === "failed",
       active: modelStatuses[2] === "streaming",
     },
     {
-      label: "Cross-analyzing model perspectives",
+      label: "Building decision matrix",
       done: streamState.crossAnalysis !== null || !!synthesis,
       active: currentStage === "cross_analysis",
     },
     {
-      label: "Stress-testing emerging consensus",
+      label: "Calculating confidence score",
       done: streamState.reflection !== null || !!synthesis,
       active: currentStage === "reflection",
     },
     {
-      label: "Synthesizing final council answer",
+      label: "Finalizing council recommendation",
       done: !!synthesis,
       active: currentStage === "synthesis" || isSynthesizing,
     },

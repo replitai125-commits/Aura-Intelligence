@@ -146,7 +146,7 @@ async function runModelSafely(
 async function extractAssumptions(response: string, query: string): Promise<string[]> {
   try {
     const result = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: "gpt-4o",
       max_completion_tokens: 400,
       messages: [
         {
@@ -193,7 +193,7 @@ async function runCrossAnalysis(
   try {
     const result = await withTimeout(
       openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4o",
         max_completion_tokens: 500,
         messages: [
           {
@@ -239,7 +239,7 @@ async function runReflection(
   try {
     const result = await withTimeout(
       openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4o",
         max_completion_tokens: 220,
         messages: [
           {
@@ -303,6 +303,10 @@ Produce a JSON object with this EXACT structure. The summary must be the primary
 
 {
   "summary": "The definitive council answer: 4-6 sentences that directly and authoritatively answer the user's question. Incorporate the cross-analysis. Address the steelman criticism. State what the council concludes and why. Make it decision-ready — a leader can act on this.",
+
+  "confidenceScore": 82,
+  "confidenceLabel": "High Confidence",
+  "confidenceExplanation": "1-2 sentence explanation of why confidence is High/Medium/Low. Reference the strength or weakness of cross-model consensus, quality of available evidence, and key assumptions.",
 
   "agreements": [
     "Specific point all or most models agreed on",
@@ -387,6 +391,8 @@ Produce a JSON object with this EXACT structure. The summary must be the primary
 
 Critical requirements:
 - summary is the COUNCIL VERDICT — authoritative, direct, decision-ready
+- confidenceScore MUST be an integer 0-100: 80-100 = High Confidence, 60-79 = Medium Confidence, 0-59 = Low Confidence
+- confidenceLabel MUST be exactly "High Confidence", "Medium Confidence", or "Low Confidence"
 - Every field must be specific to this query — no generic filler
 - disagreementPoints must explain the WHY, not just state the disagreement
 - resolutionEngine must give concrete options, not vague guidance

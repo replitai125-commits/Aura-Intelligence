@@ -15,12 +15,20 @@ interface QueryInputProps {
   isLoading?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  initialValue?: string;
 }
 
-export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus }: QueryInputProps) {
-  const [query, setQuery] = useState("");
+export function QueryInput({ onSubmit, isLoading, placeholder, autoFocus, initialValue }: QueryInputProps) {
+  const [query, setQuery] = useState(initialValue ?? "");
   const [isFocused, setIsFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (initialValue !== undefined) {
+      setQuery(initialValue);
+      textareaRef.current?.focus();
+    }
+  }, [initialValue]);
 
   const handleSubmit = () => {
     if (query.trim() && !isLoading) {

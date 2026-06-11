@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCredits } from "@/hooks/use-credits";
 import { supabase } from "@/lib/supabase";
 import {
-  Settings as SettingsIcon, Palette, Cpu, Info, Sun, Moon, Monitor,
+  Settings as SettingsIcon, Palette, Info, Sun, Moon, Monitor,
   User, Zap, Bell, Shield, LogOut, Trash2, Download, CreditCard
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,12 +101,6 @@ const ACTION_LABELS: Record<string, string> = {
   referral: "Referral bonus",
 };
 
-const MODEL_ROLES = [
-  { label: "Analyst", model: "gpt-4.1", provider: "OpenAI", description: "Evidence-based, logical, precise" },
-  { label: "Strategist", model: "gpt-4o", provider: "OpenAI", description: "Second-order thinking, trade-offs" },
-  { label: "Synthesizer", model: "gpt-4o", provider: "OpenAI", description: "Cross-domain insights, creative alternatives" },
-  { label: "Chair", model: "gpt-4.1", provider: "OpenAI", description: "Reads all outputs, produces synthesis" },
-];
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
@@ -203,18 +197,6 @@ export default function Settings() {
               <ThemeOption value="system" current={theme} icon={Monitor} label="System" onSelect={setTheme} />
             </div>
           </Row>
-        </Section>
-
-        {/* AI Models */}
-        <Section icon={Cpu} title="AI Models" description="Model selection is automatic and optimized for quality">
-          {MODEL_ROLES.map((m) => (
-            <Row key={m.label} label={m.label} description={m.description}>
-              <div className="flex items-center gap-2">
-                <span className="text-xs px-2 py-0.5 rounded-md bg-primary/8 border border-primary/15 text-primary/70 font-medium">{m.provider}</span>
-                <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-muted border border-border text-muted-foreground">{m.model}</span>
-              </div>
-            </Row>
-          ))}
         </Section>
 
         {/* Usage & Credits */}

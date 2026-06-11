@@ -1,0 +1,345 @@
+You are a senior product designer, UX architect, and staff-level React engineer.
+
+Refactor my existing Council AI application into a premium decision-intelligence SaaS designed for founders, operators, consultants, and decision-makers.
+
+DO NOT redesign from scratch.
+
+Keep the existing dark premium aesthetic, layout, branding, and navigation structure.
+
+Your goal is to increase conversion to paid subscriptions by making the product feel like a professional decision-support system rather than a multi-model AI wrapper.
+
+## Core Product Philosophy
+
+Current perception:
+"Three AI models + summary"
+
+Target perception:
+"Professional decision intelligence platform"
+
+Users should feel they are receiving a boardroom-quality recommendation, not multiple chatbot outputs.
+
+---
+
+## PRIORITY 1 — Reorganize Results Hierarchy
+
+Make the Council Summary the most important element on the page.
+
+Current order is too focused on model outputs.
+
+New hierarchy:
+
+1. Final Recommendation
+2. Decision Confidence
+3. Consensus Findings
+4. Key Disagreements
+5. Decision Paths
+6. Recommended Action Plan
+7. Evidence Gaps
+8. Individual Model Responses
+
+Raw model outputs should be collapsed by default.
+
+Users should consume the synthesized answer first.
+
+---
+
+## PRIORITY 2 — Add Decision Confidence System
+
+Directly below Council Summary add:
+
+Decision Confidence Score
+
+Example:
+
+82/100
+
+Generate score using:
+
+* consensus strength
+* evidence quality
+* assumption clarity
+* uncertainty level
+
+Display:
+
+High Confidence
+Medium Confidence
+Low Confidence
+
+Include a short explanation of why confidence received that score.
+
+This must be visually prominent.
+
+---
+
+## PRIORITY 3 — Add Decision Paths Section
+
+Replace "Resolution Engine" naming.
+
+Rename to:
+
+Decision Paths
+
+Generate multiple recommended paths based on user priorities.
+
+Examples:
+
+If Speed Matters
+If Accuracy Matters
+If Lowest Risk Matters
+If Maximum Upside Matters
+If Cash Is Limited
+
+Each path should provide actionable recommendations.
+
+This should be one of the strongest sections in the report.
+
+---
+
+## PRIORITY 4 — Improve Naming
+
+Rename sections:
+
+Agreement Map
+→ Consensus Findings
+
+Conflict Analysis
+→ Key Disagreements
+
+Resolution Engine
+→ Decision Paths
+
+Unique Insights
+→ Non-obvious Insights
+
+Evidence Gaps
+→ What We Still Don't Know
+
+Use business-friendly language.
+
+---
+
+## PRIORITY 5 — Add "What Could Change This Recommendation?"
+
+Place directly below Key Disagreements.
+
+Generate:
+
+What Could Change This Recommendation?
+
+Examples:
+
+* evidence of paying customers
+* stronger retention data
+* additional market validation
+* longer financial runway
+
+The system should explain what future information could materially alter the recommendation.
+
+This improves trust and transparency.
+
+---
+
+## PRIORITY 6 — Premium Loading Experience
+
+Upgrade council execution flow.
+
+Current:
+
+Dispatching query
+Analyzing
+Synthesizing
+
+Improve with:
+
+✓ Query dispatched
+
+✓ Analyst evaluating evidence
+
+✓ Strategist evaluating tradeoffs
+
+✓ Synthesizer resolving conflicts
+
+✓ Building decision matrix
+
+✓ Calculating confidence
+
+✓ Generating action plan
+
+✓ Finalizing council recommendation
+
+Show progress animations.
+
+Show estimated completion time.
+
+Show live status transitions.
+
+Make the process feel expensive and intelligent.
+
+---
+
+## PRIORITY 7 — Decision Memory
+
+Create a new capability:
+
+Decision Memory
+
+Users can:
+
+* Save decisions
+* Add outcomes later
+* Review previous recommendations
+* Compare prediction vs outcome
+
+Store:
+
+Question
+Recommendation
+Confidence Score
+Date
+Outcome Notes
+
+Create a dedicated Decision Memory page.
+
+---
+
+## PRIORITY 8 — Export Features
+
+Add:
+
+Export PDF
+
+Copy Executive Summary
+
+Share Report Link
+
+Generate executive-friendly reports.
+
+PDF should look boardroom-ready.
+
+---
+
+## PRIORITY 9 — Templates
+
+On dashboard create premium template cards:
+
+Startup Idea Evaluation
+
+Pricing Decision
+
+Hiring Decision
+
+Market Entry Decision
+
+Product Strategy
+
+Feature Prioritization
+
+Vendor Selection
+
+Build vs Buy
+
+Growth Strategy
+
+Funding Decision
+
+Templates should pre-structure council prompts.
+
+---
+
+## PRIORITY 10 — Free vs Paid Conversion
+
+Add subscription awareness.
+
+Free Plan:
+
+* 5 council sessions
+* limited history
+* no exports
+
+Pro Plan:
+
+* higher limits
+* exports
+* decision memory
+* advanced templates
+
+Create upgrade touchpoints naturally throughout UI.
+
+Avoid aggressive popups.
+
+---
+
+## PRIORITY 11 — Individual Model Responses
+
+Move model responses lower.
+
+Collapsed by default.
+
+Display:
+
+Analyst
+
+Strategist
+
+Synthesizer
+
+Show confidence indicator per model.
+
+Show contribution summary before expanding.
+
+Do not make them the primary product.
+
+---
+
+## PRIORITY 12 — Dashboard Improvements
+
+Remove fake-looking enterprise metrics.
+
+Replace with real user metrics:
+
+Council Sessions
+
+Decisions Saved
+
+Average Confidence
+
+Reports Exported
+
+Decision Templates Used
+
+Recent Decisions
+
+---
+
+## Visual Requirements
+
+Keep:
+
+* existing dark theme
+* existing purple accents
+* existing typography style
+* existing premium enterprise feel
+
+Improve spacing, hierarchy, and clarity.
+
+Do not make it look like ChatGPT.
+
+Make it look like a premium decision operating system.
+
+---
+
+## Deliverables
+
+1. Refactor all existing screens.
+2. Update UX hierarchy.
+3. Update section naming.
+4. Implement Decision Confidence system.
+5. Implement Decision Paths.
+6. Implement Decision Memory.
+7. Implement Export functionality UI.
+8. Implement Template system UI.
+9. Improve loading experience.
+10. Maintain responsive design.
+
+Focus heavily on conversion, trust, and decision quality perception.
