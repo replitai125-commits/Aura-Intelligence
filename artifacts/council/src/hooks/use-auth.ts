@@ -61,24 +61,48 @@ export function createAuthState() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      setLoading(false);
-    });
+    // `resolved` tracks whether loading has been cleared so we only
+    // do it once and the timeout doesn't re-trigger it afterwards.
+    let resolved = false;
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      // For new sign-ins, provision the user BEFORE updating auth state so that
-      // the credits row exists by the time fetchCredits() fires.
-      if ((event === "SIGNED_IN") && session?.user) {
-        await provisionNewUser(session.user);
+    const resolve = (s: Session | null) => {
+      resolved = true;
+      setSession(s);
+      setUser(s?.user ?? null);
+      setLoading(false);
+    };
+
+    // Safety net: if neither getSession nor onAuthStateChange fires within
+    // 8 s (e.g. Supabase is slow or a network error is swallowed), unblock
+    // the UI so the user never gets permanently stuck on the loading screen.
+    const timeout = setTimeout(() => {
+      if (!resolved) setLoading(false);
+    }, 8000);
+
+    // Fast path: resolve immediately from the cached/stored session.
+    supabase.auth.getSession()
+      .then(({ data }) => resolve(data.session ?? null))
+      .catch(() => resolve(null)); // network failure → treat as logged out
+
+    // Keep in sync with subsequent auth changes (login, logout, token refresh).
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+      // Provision new users BEFORE resolving auth state so the credits row
+      // exists by the time downstream hooks fire. Errors here are non-fatal —
+      // a failed provision must NOT leave the user stuck on the loading screen.
+      if (event === "SIGNED_IN" && newSession?.user) {
+        try {
+          await provisionNewUser(newSession.user);
+        } catch {
+          // intentionally swallowed — provisioning will be retried on next sign-in
+        }
       }
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
+      resolve(newSession ?? null);
     });
 
-    return () => listener.subscription.unsubscribe();
+    return () => {
+      clearTimeout(timeout);
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   const signOut = useCallback(async () => {
