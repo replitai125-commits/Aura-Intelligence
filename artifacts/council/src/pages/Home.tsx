@@ -5,6 +5,7 @@ import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
 import { useCredits } from "@/hooks/use-credits";
 import { useAuth } from "@/hooks/use-auth";
+import { track } from "@/lib/analytics";
 import {
   useGetCouncilStats,
   useCreateCouncilSession,
@@ -87,13 +88,15 @@ export default function Home() {
 
   const handleQuerySubmit = (query: string) => {
     if (credits !== null && credits <= 0) { showGateModal(); return; }
+    track.councilStarted({ queryLength: query.length });
     createSession.mutate(
       { data: { query } },
       { onSuccess: (s) => setLocation(`/session/${s.id}`) }
     );
   };
 
-  const handleTemplateClick = (query: string) => {
+  const handleTemplateClick = (query: string, templateName?: string) => {
+    track.templateUsed({ templateName });
     setPrefillQuery(query);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -310,7 +313,7 @@ export default function Home() {
               </div>
 
               <button
-                onClick={() => handleTemplateClick("Should I launch my startup idea before seeking funding, or should I validate the market first? I have a SaaS product for HR teams with 3 paying beta users.")}
+                onClick={() => handleTemplateClick("Should I launch my startup idea before seeking funding, or should I validate the market first? I have a SaaS product for HR teams with 3 paying beta users.", "Startup Idea Demo")}
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-primary/20 bg-primary/5 text-primary text-xs font-medium hover:bg-primary/10 transition-colors"
               >
                 Run a real council like this
@@ -336,7 +339,7 @@ export default function Home() {
             {TEMPLATES.map(({ icon: Icon, title, description, query }) => (
               <button
                 key={title}
-                onClick={() => handleTemplateClick(query)}
+                onClick={() => handleTemplateClick(query, title)}
                 className="group snap-start text-left p-3.5 rounded-xl border border-border bg-card hover:border-primary/30 hover:bg-primary/5 transition-all duration-150 space-y-2 shrink-0 w-40 md:w-auto"
               >
                 <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-muted group-hover:bg-primary/10 transition-colors">

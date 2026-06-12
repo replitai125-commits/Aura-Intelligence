@@ -1,6 +1,5 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./lib/stripeClient";
 
 const rawPort = process.env["PORT"];
@@ -23,10 +22,6 @@ async function initStripe() {
   }
 
   try {
-    logger.info("Initializing Stripe schema...");
-    await runMigrations({ databaseUrl });
-    logger.info("Stripe schema ready");
-
     const stripeSync = await getStripeSync();
 
     const webhookBaseUrl = process.env.REPLIT_DOMAINS

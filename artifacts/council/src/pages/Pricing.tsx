@@ -8,6 +8,7 @@ import { Check, Zap, CreditCard, Crown, Loader2, ExternalLink } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 const FREE_FEATURES = [
   "5 councils lifetime",
@@ -75,6 +76,8 @@ export default function Pricing() {
       toast.info("Plans loading — please try again in a moment.");
       return;
     }
+    track.upgradeClicked({ source: "pricing_page", currentPlan: isPro ? "pro" : "free" });
+    track.checkoutStarted({ priceId: activePrice.id, interval: billingInterval });
     try {
       await startCheckout(activePrice.id);
     } catch (err: any) {
