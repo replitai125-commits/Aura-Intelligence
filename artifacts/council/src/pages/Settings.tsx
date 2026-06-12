@@ -6,6 +6,7 @@ import type { Theme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useCredits } from "@/hooks/use-credits";
 import { supabase } from "@/lib/supabase";
+import { useStripePortal, useStripeSubscription } from "@/hooks/use-stripe";
 import {
   useGetCouncilStats,
   getGetCouncilStatsQueryKey,
@@ -14,7 +15,7 @@ import {
   Settings as SettingsIcon, Palette, Info, Sun, Moon, Monitor,
   User, Zap, Bell, Shield, LogOut, Trash2, Download, CreditCard,
   Check, X, Crown, Brain, Target, BarChart3, Gift, Copy, Sparkles,
-  Clock, TrendingUp, FileText, ChevronRight, Star
+  Clock, TrendingUp, FileText, ChevronRight, Star, Loader2, ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -181,9 +182,12 @@ export default function Settings() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [referralCopied, setReferralCopied] = useState(false);
 
+  const { subscription, plan: stripePlan, refresh: refreshSubscription } = useStripeSubscription();
+  const { openPortal, loading: portalLoading } = useStripePortal();
+
   const name = (user?.user_metadata?.full_name as string) || user?.email || "User";
   const initials = name[0]?.toUpperCase() ?? "U";
-  const isPro = plan === "pro";
+  const isPro = plan === "pro" || stripePlan === "pro";
 
   /* Real council stats from the API */
   const { data: councilStats } = useGetCouncilStats({
@@ -235,8 +239,14 @@ export default function Settings() {
     });
   };
 
-  const handleUpgrade = () => {
-    toast.info("Pro plan launching soon — you'll be first to know.");
+  const handleUpgrade = () => setLocation("/pricing");
+
+  const handlePortal = async () => {
+    try {
+      await openPortal();
+    } catch (err: any) {
+      toast.error(err.message ?? "Failed to open billing portal. Please try again.");
+    }
   };
 
   useEffect(() => {
@@ -481,41 +491,59 @@ export default function Settings() {
             <span className="text-sm font-mono text-foreground">{creditsUnavailable ? "—" : usedCount} / {totalAllotment}</span>
           </Row>
           <Row label="Next Renewal Date" description="When your plan resets">
-            <span className="text-xs text-muted-foreground">—</span>
+            <span className="text-xs text-muted-foreground">
+              {subscription?.currentPeriodEnd
+                ? format(new Date(subscription.currentPeriodEnd * 1000), "MMM d, yyyy")
+                : "—"}
+            </span>
           </Row>
+          {subscription?.cancelAtPeriodEnd && (
+            <div className="px-6 py-3 bg-warning/5 border-t border-warning/20">
+              <p className="text-xs text-warning font-medium">
+                Your subscription cancels at the end of the billing period and will not renew.
+              </p>
+            </div>
+          )}
           <div className="px-6 py-4 bg-card flex flex-col sm:flex-row gap-3">
-            <Button className="gap-1.5 flex-1 sm:flex-none" onClick={handleUpgrade}>
-              <Crown className="h-3.5 w-3.5" />
-              Upgrade to Pro
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs flex-1 sm:flex-none"
-              onClick={() => toast.info("Billing portal coming soon.")}>
-              <CreditCard className="h-3.5 w-3.5" />
-              Manage Subscription
-            </Button>
-            <Button variant="ghost" size="sm" className="gap-1.5 text-xs flex-1 sm:flex-none text-muted-foreground"
-              onClick={() => toast.info("Billing history coming soon.")}>
-              <FileText className="h-3.5 w-3.5" />
-              Billing History
-            </Button>
+            {isPro ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs"
+                onClick={handlePortal}
+                disabled={portalLoading}
+              >
+                {portalLoading
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <ExternalLink className="h-3.5 w-3.5" />}
+                Manage Subscription
+              </Button>
+            ) : (
+              <Button className="gap-1.5 flex-1 sm:flex-none" onClick={handleUpgrade}>
+                <Crown className="h-3.5 w-3.5" />
+                Upgrade to Pro
+              </Button>
+            )}
           </div>
 
-          {/* Value reminder */}
-          <div className="px-6 py-4 bg-muted/20 border-t border-border/60">
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-success/5 border border-success/20">
-              <Sparkles className="h-4 w-4 text-success shrink-0" />
-              <p className="text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">Make better decisions faster.</span>
-                {" "}Unlock 100 councils, decision memory, and exportable reports.
-              </p>
-              <button
-                onClick={handleUpgrade}
-                className="ml-auto text-xs font-semibold text-primary hover:underline whitespace-nowrap flex items-center gap-1"
-              >
-                Upgrade <ChevronRight className="h-3 w-3" />
-              </button>
+          {/* Value reminder — only show for free users */}
+          {!isPro && (
+            <div className="px-6 py-4 bg-muted/20 border-t border-border/60">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-success/5 border border-success/20">
+                <Sparkles className="h-4 w-4 text-success shrink-0" />
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">Make better decisions faster.</span>
+                  {" "}Unlock 100 councils, decision memory, and exportable reports.
+                </p>
+                <button
+                  onClick={handleUpgrade}
+                  className="ml-auto text-xs font-semibold text-primary hover:underline whitespace-nowrap flex items-center gap-1"
+                >
+                  Upgrade <ChevronRight className="h-3 w-3" />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </Section>
 
         {/* ── Referral Program ── */}

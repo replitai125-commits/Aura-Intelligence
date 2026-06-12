@@ -9,12 +9,15 @@ import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
 import { CreditsGateModal } from "@/components/council/CreditsGateModal";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
+import { initAnalytics, resetAnalytics, track } from "@/lib/analytics";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import History from "@/pages/History";
 import Session from "@/pages/Session";
 import Settings from "@/pages/Settings";
 import Pricing from "@/pages/Pricing";
+import BillingSuccess from "@/pages/BillingSuccess";
+import Admin from "@/pages/Admin";
 import Login from "@/pages/Login";
 import AuthCallback from "@/pages/AuthCallback";
 import { Hexagon } from "lucide-react";
@@ -45,38 +48,37 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
-/** Manages query cache across auth state transitions.
- *  Waits for auth to finish loading before acting so the initial null state
- *  doesn't wipe the cache on every page load. */
+/** Manages query cache + analytics across auth state transitions. */
 function QueryCacheClearer() {
   const { user, loading } = useAuth();
   const qc = useQueryClient();
   const prevUserIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    // Don't act until auth has resolved — prevents false "logged out" clear on mount
     if (loading) return;
 
     const prevId = prevUserIdRef.current;
     const nextId = user?.id ?? null;
 
     if (prevId === undefined) {
-      // First resolved state — just record it, no cache action needed
+      // First resolved state — init analytics, record user
       prevUserIdRef.current = nextId ?? "";
+      if (nextId) initAnalytics(nextId, user?.email);
       return;
     }
 
     const prevResolved = prevId || null;
 
     if (!nextId && prevResolved) {
-      // Logged out — wipe everything
       qc.clear();
+      resetAnalytics();
     } else if (nextId && prevResolved && nextId !== prevResolved) {
-      // Switched accounts — wipe so no data leaks between users
       qc.clear();
+      initAnalytics(nextId, user?.email);
     } else if (nextId && !prevResolved) {
-      // Logged in from anonymous/unauthenticated state — wipe stale public data
       qc.clear();
+      initAnalytics(nextId, user?.email);
+      track.loginCompleted();
     }
 
     prevUserIdRef.current = nextId ?? "";
@@ -130,6 +132,8 @@ function Router() {
               <Route path="/history" component={History} />
               <Route path="/settings" component={Settings} />
               <Route path="/pricing" component={Pricing} />
+              <Route path="/billing/success" component={BillingSuccess} />
+              <Route path="/admin" component={Admin} />
               <Route path="/session/:id" component={Session} />
               <Route component={NotFound} />
             </Switch>
