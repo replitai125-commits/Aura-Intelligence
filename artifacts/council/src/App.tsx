@@ -74,6 +74,9 @@ function QueryCacheClearer() {
     } else if (nextId && prevResolved && nextId !== prevResolved) {
       // Switched accounts — wipe so no data leaks between users
       qc.clear();
+    } else if (nextId && !prevResolved) {
+      // Logged in from anonymous/unauthenticated state — wipe stale public data
+      qc.clear();
     }
 
     prevUserIdRef.current = nextId ?? "";

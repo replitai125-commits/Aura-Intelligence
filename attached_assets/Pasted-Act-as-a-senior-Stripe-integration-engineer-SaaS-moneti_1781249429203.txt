@@ -1,0 +1,181 @@
+Act as a senior Stripe integration engineer, SaaS monetization expert, and analytics engineer.
+
+Council is production-ready.
+
+The remaining blockers are Billing and Analytics.
+
+Implement both completely.
+
+---
+
+# BILLING
+
+Integrate Stripe.
+
+Create plans:
+
+FREE
+
+* 5 councils lifetime
+* limited history
+* no exports
+
+PRO MONTHLY
+
+* 100 councils/month
+* exports
+* decision memory
+* advanced templates
+
+PRO YEARLY
+
+* same benefits
+* annual discount
+
+---
+
+Implement:
+
+* checkout
+* success page
+* cancel page
+* customer portal
+* subscription status
+* upgrade flow
+* downgrade flow
+* cancellation flow
+* renewal handling
+* failed payment handling
+* webhook processing
+
+Store:
+
+* customer id
+* subscription id
+* plan
+* status
+* renewal date
+
+inside database.
+
+Usage limits must automatically update when plan changes.
+
+---
+
+# ANALYTICS
+
+Implement PostHog.
+
+Track:
+
+signup_completed
+
+login_completed
+
+council_started
+
+council_completed
+
+decision_saved
+
+report_exported
+
+upgrade_clicked
+
+checkout_started
+
+subscription_created
+
+subscription_cancelled
+
+template_used
+
+followup_question_used
+
+---
+
+Create internal admin analytics dashboard.
+
+Display:
+
+Daily Active Users
+
+Weekly Active Users
+
+Monthly Active Users
+
+New Users
+
+Conversion Rate
+
+Upgrade Rate
+
+Council Completion Rate
+
+Average Councils Per User
+
+Retention
+
+Revenue
+
+MRR
+
+ARR
+
+---
+
+# FUNNEL
+
+Track:
+
+Landing Page
+
+↓
+
+Signup
+
+↓
+
+First Council
+
+↓
+
+Second Council
+
+↓
+
+Credits Exhausted
+
+↓
+
+Upgrade Click
+
+↓
+
+Checkout
+
+↓
+
+Paid User
+
+Identify drop-off points.
+
+---
+
+# FINAL VALIDATION
+
+Run complete end-to-end testing.
+
+Verify:
+
+* Stripe payments work
+* subscriptions update correctly
+* credits update correctly
+* analytics events fire correctly
+* revenue metrics are accurate
+
+Remove all warnings from production audit.
+
+Goal:
+
+Council should be fully monetized, fully measurable, and ready for real paying users.
