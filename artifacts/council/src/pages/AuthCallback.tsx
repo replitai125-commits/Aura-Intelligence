@@ -56,6 +56,11 @@ export default function AuthCallback() {
 
     const currentCallback = `${window.location.origin}/auth/callback`;
 
+    // Build a deduplicated list of specific callback URLs to add
+    const specificCallbacks = Array.from(
+      new Set([productionCallback, currentCallback].filter(Boolean) as string[])
+    );
+
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 font-sans px-6 py-12">
         <AlertCircle className="h-10 w-10 text-destructive shrink-0" />
@@ -94,13 +99,14 @@ export default function AuthCallback() {
               <span className="font-semibold text-foreground">Add to Redirect URLs allow list</span>
             </div>
             <p className="text-xs text-muted-foreground pl-7">
-              Under <strong className="text-foreground">Redirect URLs</strong> (not Site URL), add all three of these. Wildcards here are fine — they only control what's <em>allowed</em>, not where Supabase redirects:
+              Under <strong className="text-foreground">Redirect URLs</strong> (not Site URL), add each of these. Wildcards here are fine — they only control what's <em>allowed</em>, not where Supabase redirects:
             </p>
             <div className="pl-7 space-y-2">
               <CopyLine value="https://*.replit.dev/**" />
               <CopyLine value="https://*.replit.app/**" />
-              {productionCallback && <CopyLine value={productionCallback} />}
-              <CopyLine value={currentCallback} />
+              {specificCallbacks.map((url) => (
+                <CopyLine key={url} value={url} />
+              ))}
             </div>
           </div>
 
