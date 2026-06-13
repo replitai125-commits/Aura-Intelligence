@@ -20,6 +20,15 @@ function CopyLine({ value }: { value: string }) {
   );
 }
 
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[11px] font-bold text-foreground uppercase tracking-wide">{label}</p>
+      {children}
+    </div>
+  );
+}
+
 export default function AuthCallback() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
@@ -35,74 +44,98 @@ export default function AuthCallback() {
   }, []);
 
   if (timedOut && !user) {
-    const currentUrl = `${window.location.origin}/auth/callback`;
+    // Try to get the production domain from the env var injected at build time.
+    const replitDomains = import.meta.env.VITE_REPLIT_DOMAINS as string ?? "";
+    const productionDomain = replitDomains
+      ? replitDomains.split(",").map((d: string) => d.trim()).find((d: string) => d.includes(".replit.app")) ?? replitDomains.split(",")[0]?.trim()
+      : null;
+
+    const productionCallback = productionDomain
+      ? `https://${productionDomain}/auth/callback`
+      : null;
+
+    const currentCallback = `${window.location.origin}/auth/callback`;
 
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-5 font-sans px-6 py-12">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 font-sans px-6 py-12">
         <AlertCircle className="h-10 w-10 text-destructive shrink-0" />
 
         <div className="text-center space-y-1 max-w-md">
           <p className="text-base font-semibold text-foreground">Sign-in failed</p>
           <p className="text-sm text-muted-foreground">
-            Supabase rejected the redirect URL. You need to add the following URLs to your Supabase project.
+            Supabase rejected the redirect URL. Follow these steps to fix it once.
           </p>
         </div>
 
-        <div className="w-full max-w-md space-y-4">
-          {/* Step 1 */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Step 1 — Go to Supabase
+        <div className="w-full max-w-lg space-y-5 text-sm">
+
+          {/* STEP 1 — Site URL */}
+          <div className="border border-border rounded-xl p-4 space-y-3 bg-card">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold shrink-0">1</span>
+              <span className="font-semibold text-foreground">Set your Site URL</span>
+            </div>
+            <p className="text-xs text-muted-foreground pl-7">
+              In Supabase → Authentication → URL Configuration, set <strong className="text-foreground">Site URL</strong> to your <em>real</em> app domain — never a wildcard pattern. Use the production URL:
             </p>
-            <a
-              href="https://supabase.com/dashboard/project/_/auth/url-configuration"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-xs text-primary hover:underline"
-            >
-              Authentication → URL Configuration → Redirect URLs
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </a>
+            {productionCallback ? (
+              <div className="pl-7">
+                <CopyLine value={productionCallback.replace("/auth/callback", "")} />
+              </div>
+            ) : (
+              <p className="text-xs text-amber-500 pl-7">Deploy your app first to get a permanent <code>.replit.app</code> domain.</p>
+            )}
           </div>
 
-          {/* Step 2 */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Step 2 — Add these redirect URLs
+          {/* STEP 2 — Redirect URLs */}
+          <div className="border border-border rounded-xl p-4 space-y-3 bg-card">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold shrink-0">2</span>
+              <span className="font-semibold text-foreground">Add to Redirect URLs allow list</span>
+            </div>
+            <p className="text-xs text-muted-foreground pl-7">
+              Under <strong className="text-foreground">Redirect URLs</strong> (not Site URL), add all three of these. Wildcards here are fine — they only control what's <em>allowed</em>, not where Supabase redirects:
             </p>
-            <p className="text-xs text-muted-foreground">
-              The wildcard covers all Replit dev preview URLs (which change on restarts). Add both:
-            </p>
-            <CopyLine value="https://*.replit.dev/**" />
-            <CopyLine value="https://*.replit.app/**" />
-            <p className="text-xs text-muted-foreground mt-1">
-              Or add just the specific current URL (only works until the Repl restarts):
-            </p>
-            <CopyLine value={currentUrl} />
+            <div className="pl-7 space-y-2">
+              <CopyLine value="https://*.replit.dev/**" />
+              <CopyLine value="https://*.replit.app/**" />
+              {productionCallback && <CopyLine value={productionCallback} />}
+              <CopyLine value={currentCallback} />
+            </div>
           </div>
 
-          {/* Step 3 */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Step 3 — Set the Site URL
+          {/* STEP 3 — Mobile note */}
+          <div className="border border-amber-500/20 rounded-xl p-4 space-y-2 bg-amber-500/5">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-amber-500 text-white text-[11px] font-bold shrink-0">3</span>
+              <span className="font-semibold text-foreground">Mobile browsers</span>
+            </div>
+            <p className="text-xs text-muted-foreground pl-7">
+              The Replit dev preview URL (<code className="bg-muted px-1 py-0.5 rounded text-[11px]">*.sisko.replit.dev</code>) only works inside Replit. On mobile, use the published app URL:
             </p>
-            <p className="text-xs text-muted-foreground">
-              Also set "Site URL" to your production domain (the <code className="bg-muted px-1 rounded text-[11px]">.replit.app</code> URL from your deployment).
-            </p>
+            {productionCallback && (
+              <div className="pl-7">
+                <CopyLine value={productionCallback.replace("/auth/callback", "")} />
+              </div>
+            )}
           </div>
 
-          <div className="pt-1 border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              <strong>Important:</strong> Add to "Redirect URLs", not just "Site URL". After saving, try signing in again.
-            </p>
-          </div>
+          <a
+            href="https://supabase.com/dashboard/project/_/auth/url-configuration"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-1.5 text-xs text-primary hover:underline"
+          >
+            Open Supabase URL Configuration
+            <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
 
         <button
           onClick={() => setLocation("/")}
-          className="text-xs text-primary hover:underline"
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
-          Back to sign in
+          ← Back to sign in
         </button>
       </div>
     );

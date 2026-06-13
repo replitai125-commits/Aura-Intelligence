@@ -28,6 +28,13 @@ if (!basePath) {
 
 export default defineConfig({
   base: basePath,
+  define: {
+    // Expose the Replit domains at build time so the frontend can surface
+    // the correct URLs for Supabase configuration guidance.
+    "import.meta.env.VITE_REPLIT_DOMAINS": JSON.stringify(
+      process.env.REPLIT_DOMAINS ?? "",
+    ),
+  },
   plugins: [
     react(),
     tailwindcss(),
