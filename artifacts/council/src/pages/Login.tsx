@@ -35,7 +35,13 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const redirectUrl = `${window.location.origin}/auth/callback`;
+  // Always redirect through the stable production domain so Supabase's
+  // *.replit.app/** wildcard matches. Dev preview URLs are two subdomain
+  // levels deep (id.sisko.replit.dev) which *.replit.dev/* does NOT match.
+  const appBase =
+    (import.meta.env.VITE_APP_URL as string | undefined)?.replace(/\/$/, "") ||
+    window.location.origin;
+  const redirectUrl = `${appBase}/auth/callback`;
 
   useEffect(() => {
     if (user) setLocation("/");
