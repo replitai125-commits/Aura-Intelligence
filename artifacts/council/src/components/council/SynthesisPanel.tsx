@@ -230,15 +230,61 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
   const modelContribs: ModelContribution[] = (s.modelContributions as ModelContribution[] | undefined) ?? [];
   const resolution: ResolutionEngine | null = s.resolutionEngine as ResolutionEngine | null;
 
-  const estimatedHours = useMemo(() => {
-    const base = 2.5;
-    const bonus =
-      s.agreements.length * 0.4 +
-      disagreements.length * 0.3 +
-      ((s.actionPlan as unknown[])?.length ?? 0) * 0.2 +
-      ((s.evidenceGaps as unknown[])?.length ?? 0) * 0.15;
-    const textNoise = (s.summary.length % 13) / 65;
-    return Math.round((base + bonus + textNoise) * 10) / 10;
+  const { estimatedHours, estimatedLabel } = useMemo(() => {
+    // ── Factor 1: model analysis base ────────────────────────────────────────
+    // 3 models running parallel research, each ~45 min of focused work
+    const modelBase = 3 * 0.75; // 2.25h
+
+    // ── Factor 2: consensus/conflict depth ───────────────────────────────────
+    // Each agreement took ~20 min to confirm across sources
+    // Each conflict took ~30 min to research competing positions
+    const consensusWork = s.agreements.length * 0.33;
+    const conflictWork  = disagreements.length * 0.5;
+
+    // ── Factor 3: action plan research ───────────────────────────────────────
+    // Each concrete step required validating feasibility (~12 min)
+    const actionWork = ((s.actionPlan as unknown[])?.length ?? 0) * 0.2;
+
+    // ── Factor 4: evidence gaps investigated ────────────────────────────────
+    // Each gap = an area that was searched but came up short (~15 min)
+    const gapWork = ((s.evidenceGaps as unknown[])?.length ?? 0) * 0.25;
+
+    // ── Factor 5: unique / non-obvious insights ──────────────────────────────
+    // Finding something non-obvious requires deeper digging (~20 min each)
+    const insightWork = ((s.uniqueInsights as unknown[])?.length ?? 0) * 0.33;
+
+    // ── Factor 6: total text volume ──────────────────────────────────────────
+    // More text = more source material synthesised; cap contribution at 1.5h
+    const totalChars =
+      (s.summary?.length ?? 0) +
+      (s.conflictAnalysis?.length ?? 0) +
+      s.agreements.join("").length +
+      disagreements.map((d) => d.point + (d.reason ?? "")).join("").length;
+    const textWork = Math.min(1.5, totalChars / 2800);
+
+    // ── Factor 7: premium analysis sections ─────────────────────────────────
+    // Each rich section (scenarios, contrarian, benchmark) adds depth
+    const execSummaryBonus    = s.executiveSummary  ? 0.15 : 0;
+    const scenarioBonus       = s.scenarioAnalysis  ? 0.5  : 0;
+    const contrarianBonus     = s.contrarianView    ? 0.33 : 0;
+    const benchmarkBonus      = s.benchmarkContext  ? 0.25 : 0;
+    const sectionWork = execSummaryBonus + scenarioBonus + contrarianBonus + benchmarkBonus;
+
+    const raw = modelBase + consensusWork + conflictWork + actionWork +
+                gapWork + insightWork + textWork + sectionWork;
+
+    // Clamp to [0.5h, 8h] and round to nearest 0.5h for clean display
+    const clamped = Math.max(0.5, Math.min(8, raw));
+    const rounded = Math.round(clamped * 2) / 2;
+
+    // Human-readable label
+    const label = rounded < 1
+      ? `${Math.round(rounded * 60)}m`
+      : rounded % 1 === 0
+        ? `${rounded}h`
+        : `${rounded}h`;
+
+    return { estimatedHours: rounded, estimatedLabel: label };
   }, [s, disagreements]);
 
   const confidenceScore = typeof s.confidenceScore === "number"
@@ -350,7 +396,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5 text-primary/70 shrink-0" />
           <span>Research saved:</span>
-          <span className="font-bold text-foreground font-mono">{estimatedHours}h</span>
+          <span className="font-bold text-foreground font-mono">{estimatedLabel}</span>
         </div>
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
           <Brain className="h-3.5 w-3.5 text-primary/70 shrink-0" />
