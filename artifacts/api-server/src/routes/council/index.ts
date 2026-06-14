@@ -434,6 +434,18 @@ router.post("/council/sessions/:id/analyze", analyzeRateLimit, async (req, res):
           whatWouldChangeAnswer: (s.whatWouldChangeAnswer as string[]) ?? [],
           followUpQuestions: (s.followUpQuestions as string[]) ?? [],
           actionPlan: (s.actionPlan as string[] | null) ?? null,
+          confidenceScore: typeof s.confidenceScore === "number" ? s.confidenceScore : null,
+          confidenceLabel: typeof s.confidenceLabel === "string" ? s.confidenceLabel : null,
+          confidenceExplanation: typeof s.confidenceExplanation === "string" ? s.confidenceExplanation : null,
+          riskLevel: typeof s.riskLevel === "string" ? s.riskLevel : null,
+          executiveSummary: (s.executiveSummary as object | null) ?? null,
+          scenarioAnalysis: (s.scenarioAnalysis as object | null) ?? null,
+          contrarianView: typeof s.contrarianView === "string" ? s.contrarianView : null,
+          benchmarkContext: typeof s.benchmarkContext === "string" ? s.benchmarkContext : null,
+          questionQuality: (s.questionQuality as object | null) ?? null,
+          modelContributions: (s.modelContributions as object[] | null) ?? null,
+          disagreementPoints: (s.disagreementPoints as object[] | null) ?? null,
+          resolutionEngine: (s.resolutionEngine as object | null) ?? null,
         });
       }
     );
