@@ -187,15 +187,11 @@ interface FollowUpCouncilProps {
   originalQuery: string;
   originalSynthesis: CouncilSynthesis;
   originalModelResponses: ModelResponse[];
-  prefillQuestion: string;
-  onPrefillConsumed: () => void;
 }
 
 export function FollowUpCouncil({
   sessionId,
   originalSynthesis,
-  prefillQuestion,
-  onPrefillConsumed,
 }: FollowUpCouncilProps) {
   const [rounds, setRounds] = useState<FollowUpRound[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState("");
@@ -203,13 +199,6 @@ export function FollowUpCouncil({
   const abortRef = useRef<AbortController | null>(null);
   const { deductCredits, showGateModal } = useCredits();
 
-  useEffect(() => {
-    if (prefillQuestion) {
-      setPendingQuestion(prefillQuestion);
-      onPrefillConsumed();
-      textareaRef.current?.focus();
-    }
-  }, [prefillQuestion, onPrefillConsumed]);
 
   const isStreaming = rounds.some((r) => r.status === "streaming");
   const isComplete = rounds.length >= MAX_ROUNDS && !isStreaming;

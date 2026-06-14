@@ -73,7 +73,6 @@ const staggerItem: Variants = {
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const search = useSearch();
   const { user } = useAuth();
   const uid = user?.id;
 

@@ -15,7 +15,7 @@ import {
   Brain, Trash2, ArrowRight, Search,
   Filter, Loader2, CheckCircle2,
   Clock, Sparkles, Target, Shield,
-  ChevronUp, ChevronDown, SortAsc,
+  SortAsc, SortDesc, ArrowUpDown,
   Rocket, DollarSign, Users, Globe, Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,9 +38,6 @@ const OUTCOME_CONFIG = {
 
 const ALL_MODES = ["all", ...Object.keys(modeConfig)];
 const ALL_OUTCOMES = ["all", "pending", "successful", "partially_successful", "unsuccessful"];
-
-type SortField = "date" | "none";
-type SortDir = "asc" | "desc";
 
 const EXAMPLE_PROMPTS = [
   {
@@ -95,8 +92,7 @@ export default function History() {
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
   const [outcomeFilter, setOutcomeFilter] = useState("all");
-  const [sortField, setSortField] = useState<SortField>("date");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
@@ -112,33 +108,19 @@ export default function History() {
     );
   };
 
-  const toggleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir((d) => d === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir("desc");
-    }
-  };
-
   const filtered = useMemo(() => {
-    let list = (sessions ?? []).filter((s) => {
+    const list = (sessions ?? []).filter((s) => {
       const matchesSearch = !search || s.query.toLowerCase().includes(search.toLowerCase());
       const matchesMode = modeFilter === "all" || s.mode === modeFilter;
       const matchesOutcome = outcomeFilter === "all" || s.outcomeStatus === outcomeFilter;
       return matchesSearch && matchesMode && matchesOutcome;
     });
 
-    list = [...list].sort((a, b) => {
-      let cmp = 0;
-      if (sortField === "date") {
-        cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      }
-      return sortDir === "asc" ? cmp : -cmp;
+    return [...list].sort((a, b) => {
+      const cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return sortKey === "oldest" ? cmp : -cmp;
     });
-
-    return list;
-  }, [sessions, search, modeFilter, outcomeFilter, sortField, sortDir]);
+  }, [sessions, search, modeFilter, outcomeFilter, sortKey]);
 
   const completed = (sessions ?? []).filter((s) => s.status === "complete").length;
   const inProgress = (sessions ?? []).filter((s) => s.status === "processing" || s.status === "pending").length;
@@ -146,27 +128,6 @@ export default function History() {
 
   const hasActiveFilters = search || modeFilter !== "all" || outcomeFilter !== "all";
 
-  function SortButton({ field, label }: { field: SortField; label: string }) {
-    const active = sortField === field;
-    return (
-      <button
-        onClick={() => toggleSort(field)}
-        className={cn(
-          "flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border transition-all",
-          active
-            ? "bg-primary/10 border-primary/30 text-primary font-medium"
-            : "border-border/50 text-muted-foreground hover:text-foreground hover:border-border"
-        )}
-      >
-        {active ? (
-          sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-        ) : (
-          <SortAsc className="h-3 w-3" />
-        )}
-        {label}
-      </button>
-    );
-  }
 
   return (
     <Shell>
@@ -285,10 +246,6 @@ export default function History() {
                   />
                 </div>
 
-                {/* Sort controls */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <SortButton field="date" label="Date" />
-                </div>
               </div>
 
               {/* Sort */}

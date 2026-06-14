@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { ModeBadge } from "@/components/council/ModeBadge";
@@ -19,7 +19,6 @@ import {
   Clock, Shield, BarChart3, Info, ChevronRight
 } from "lucide-react";
 import { exportSessionToPDF } from "@/lib/export-pdf";
-import { OutcomePicker } from "@/components/council/OutcomePicker";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, formatDistanceToNow } from "date-fns";
@@ -203,9 +202,7 @@ export default function Session() {
   });
 
   const { refreshCredits, showGateModal } = useCredits();
-  const [prefillQuestion, setPrefillQuestion] = useState("");
   const [showRawResponses, setShowRawResponses] = useState(false);
-  const onPrefillConsumed = useCallback(() => setPrefillQuestion(""), []);
 
   const needsStream = session && session.status !== "complete" && session.status !== "error";
   const streamState = useCouncilStream(needsStream ? sessionId : null, session?.query);
@@ -385,7 +382,7 @@ export default function Session() {
             {session.status === "complete" && (
               <OutcomePicker
                 sessionId={session.id}
-                currentOutcome={(session.outcomeStatus as "implemented" | "partially_implemented" | "declined" | "pending_review" | null) ?? null}
+                currentOutcome={(session.outcomeStatus as "pending" | "successful" | "partially_successful" | "unsuccessful") ?? "pending"}
                 compact
               />
             )}
@@ -649,8 +646,6 @@ export default function Session() {
               originalQuery={session.query}
               originalSynthesis={synthesis}
               originalModelResponses={session.modelResponses}
-              prefillQuestion={prefillQuestion}
-              onPrefillConsumed={onPrefillConsumed}
             />
           </div>
         )}

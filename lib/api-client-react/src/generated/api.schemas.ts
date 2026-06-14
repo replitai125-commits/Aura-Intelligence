@@ -266,36 +266,3 @@ export interface FollowUpInput {
   history: FollowUpMessage[];
 }
 
-export interface OpenaiConversation {
-  id: number;
-  title: string;
-  createdAt: string;
-}
-
-export interface OpenaiMessage {
-  id: number;
-  conversationId: number;
-  role: string;
-  content: string;
-  createdAt: string;
-}
-
-export interface OpenaiConversationInput {
-  title: string;
-}
-
-export interface OpenaiMessageInput {
-  content: string;
-}
-
-export interface OpenaiConversationWithMessages {
-  id: number;
-  title: string;
-  createdAt: string;
-  messages: OpenaiMessage[];
-}
-
-export interface OpenaiError {
-  error: string;
-}
-

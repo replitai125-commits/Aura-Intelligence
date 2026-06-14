@@ -17,14 +17,11 @@ interface FollowUpThreadProps {
   originalQuery: string;
   synthesis: CouncilSynthesis;
   modelResponses: ModelResponse[];
-  prefillQuestion: string;
-  onPrefillConsumed: () => void;
   onRerunCouncil: (question: string) => void;
 }
 
 export function FollowUpThread({
-  sessionId, originalQuery, synthesis, modelResponses,
-  prefillQuestion, onPrefillConsumed, onRerunCouncil,
+  sessionId, originalQuery, synthesis, modelResponses, onRerunCouncil,
 }: FollowUpThreadProps) {
   const [history, setHistory] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -34,14 +31,6 @@ export function FollowUpThread({
   const abortRef = useRef<AbortController | null>(null);
   const threadEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (prefillQuestion) {
-      setInput(prefillQuestion);
-      onPrefillConsumed();
-      textareaRef.current?.focus();
-    }
-  }, [prefillQuestion, onPrefillConsumed]);
 
   useEffect(() => {
     if (history.length > 0 || isStreaming) {
