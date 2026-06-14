@@ -14,8 +14,7 @@ export interface CouncilSession {
   query: string;
   mode: CouncilSessionMode;
   status: CouncilSessionStatus;
-  /** @nullable */
-  outcomeStatus?: CouncilSessionOutcomeStatus;
+  outcomeStatus: CouncilSessionOutcomeStatus;
   createdAt: Date;
   updatedAt: Date;
 }

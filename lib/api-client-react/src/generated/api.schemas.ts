@@ -34,17 +34,14 @@ export const CouncilSessionStatus = {
   error: 'error',
 } as const;
 
-/**
- * @nullable
- */
-export type CouncilSessionOutcomeStatus = typeof CouncilSessionOutcomeStatus[keyof typeof CouncilSessionOutcomeStatus] | null;
+export type CouncilSessionOutcomeStatus = typeof CouncilSessionOutcomeStatus[keyof typeof CouncilSessionOutcomeStatus];
 
 
 export const CouncilSessionOutcomeStatus = {
-  implemented: 'implemented',
-  partially_implemented: 'partially_implemented',
-  declined: 'declined',
-  pending_review: 'pending_review',
+  pending: 'pending',
+  successful: 'successful',
+  partially_successful: 'partially_successful',
+  unsuccessful: 'unsuccessful',
 } as const;
 
 export interface CouncilSession {
@@ -52,10 +49,23 @@ export interface CouncilSession {
   query: string;
   mode: CouncilSessionMode;
   status: CouncilSessionStatus;
-  /** @nullable */
-  outcomeStatus?: CouncilSessionOutcomeStatus;
+  outcomeStatus: CouncilSessionOutcomeStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export type SessionOutcomeInputOutcomeStatus = typeof SessionOutcomeInputOutcomeStatus[keyof typeof SessionOutcomeInputOutcomeStatus];
+
+
+export const SessionOutcomeInputOutcomeStatus = {
+  pending: 'pending',
+  successful: 'successful',
+  partially_successful: 'partially_successful',
+  unsuccessful: 'unsuccessful',
+} as const;
+
+export interface SessionOutcomeInput {
+  outcomeStatus: SessionOutcomeInputOutcomeStatus;
 }
 
 /**
@@ -206,17 +216,14 @@ export interface CouncilSynthesis {
   createdAt: string;
 }
 
-/**
- * @nullable
- */
-export type CouncilSessionDetailOutcomeStatus = typeof CouncilSessionDetailOutcomeStatus[keyof typeof CouncilSessionDetailOutcomeStatus] | null;
+export type CouncilSessionDetailOutcomeStatus = typeof CouncilSessionDetailOutcomeStatus[keyof typeof CouncilSessionDetailOutcomeStatus];
 
 
 export const CouncilSessionDetailOutcomeStatus = {
-  implemented: 'implemented',
-  partially_implemented: 'partially_implemented',
-  declined: 'declined',
-  pending_review: 'pending_review',
+  pending: 'pending',
+  successful: 'successful',
+  partially_successful: 'partially_successful',
+  unsuccessful: 'unsuccessful',
 } as const;
 
 export interface CouncilSessionDetail {
@@ -224,8 +231,7 @@ export interface CouncilSessionDetail {
   query: string;
   mode: string;
   status: string;
-  /** @nullable */
-  outcomeStatus?: CouncilSessionDetailOutcomeStatus;
+  outcomeStatus: CouncilSessionDetailOutcomeStatus;
   modelResponses: ModelResponse[];
   synthesis?: CouncilSynthesis | null;
   createdAt: string;

@@ -25,7 +25,7 @@ export const ListCouncilSessionsResponseItem = zod.object({
   "query": zod.string(),
   "mode": zod.enum(['factual_verification', 'strategic_decision', 'creative_ideation', 'trade_off_analysis', 'planning_execution']),
   "status": zod.enum(['pending', 'processing', 'complete', 'error']),
-  "outcomeStatus": zod.union([zod.literal('implemented'),zod.literal('partially_implemented'),zod.literal('declined'),zod.literal('pending_review'),zod.literal(null)]).nullish(),
+  "outcomeStatus": zod.enum(['pending', 'successful', 'partially_successful', 'unsuccessful']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -56,7 +56,7 @@ export const GetCouncilSessionResponse = zod.object({
   "query": zod.string(),
   "mode": zod.string(),
   "status": zod.string(),
-  "outcomeStatus": zod.union([zod.literal('implemented'),zod.literal('partially_implemented'),zod.literal('declined'),zod.literal('pending_review'),zod.literal(null)]).nullish(),
+  "outcomeStatus": zod.enum(['pending', 'successful', 'partially_successful', 'unsuccessful']),
   "modelResponses": zod.array(zod.object({
   "id": zod.number(),
   "sessionId": zod.number(),
@@ -137,22 +137,22 @@ export const DeleteCouncilSessionParams = zod.object({
 
 
 /**
- * @summary Update the outcome status of a completed session
+ * @summary Update the outcome status of a council session
  */
-export const UpdateCouncilSessionOutcomeParams = zod.object({
+export const UpdateSessionOutcomeParams = zod.object({
   "id": zod.coerce.number()
 })
 
-export const UpdateCouncilSessionOutcomeBody = zod.object({
-  "outcomeStatus": zod.union([zod.literal('implemented'),zod.literal('partially_implemented'),zod.literal('declined'),zod.literal('pending_review'),zod.literal(null)]).nullable()
+export const UpdateSessionOutcomeBody = zod.object({
+  "outcomeStatus": zod.enum(['pending', 'successful', 'partially_successful', 'unsuccessful'])
 })
 
-export const UpdateCouncilSessionOutcomeResponse = zod.object({
+export const UpdateSessionOutcomeResponse = zod.object({
   "id": zod.number(),
   "query": zod.string(),
   "mode": zod.enum(['factual_verification', 'strategic_decision', 'creative_ideation', 'trade_off_analysis', 'planning_execution']),
   "status": zod.enum(['pending', 'processing', 'complete', 'error']),
-  "outcomeStatus": zod.union([zod.literal('implemented'),zod.literal('partially_implemented'),zod.literal('declined'),zod.literal('pending_review'),zod.literal(null)]).nullish(),
+  "outcomeStatus": zod.enum(['pending', 'successful', 'partially_successful', 'unsuccessful']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -204,7 +204,7 @@ export const GetCouncilStatsResponse = zod.object({
   "query": zod.string(),
   "mode": zod.enum(['factual_verification', 'strategic_decision', 'creative_ideation', 'trade_off_analysis', 'planning_execution']),
   "status": zod.enum(['pending', 'processing', 'complete', 'error']),
-  "outcomeStatus": zod.union([zod.literal('implemented'),zod.literal('partially_implemented'),zod.literal('declined'),zod.literal('pending_review'),zod.literal(null)]).nullish(),
+  "outcomeStatus": zod.enum(['pending', 'successful', 'partially_successful', 'unsuccessful']),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }))

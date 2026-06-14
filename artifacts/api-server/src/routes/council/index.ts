@@ -10,8 +10,8 @@ import {
   CreateCouncilSessionBody,
   CouncilFollowUpParams,
   CouncilFollowUpBody,
-  UpdateCouncilSessionOutcomeParams,
-  UpdateCouncilSessionOutcomeBody,
+  UpdateSessionOutcomeParams,
+  UpdateSessionOutcomeBody,
 } from "@workspace/api-zod";
 import {
   runCouncilAnalysis, runFollowUp, runFollowUpCouncil, classifyQuery,
@@ -273,13 +273,13 @@ router.get("/council/sessions/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/council/sessions/:id/outcome", async (req, res): Promise<void> => {
-  const params = UpdateCouncilSessionOutcomeParams.safeParse(req.params);
+  const params = UpdateSessionOutcomeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
 
-  const parsed = UpdateCouncilSessionOutcomeBody.safeParse(req.body);
+  const parsed = UpdateSessionOutcomeBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;

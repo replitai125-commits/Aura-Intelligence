@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useLocation } from "wouter";
 import {
   CheckCircle2, XCircle, AlertTriangle, Lightbulb,
   ArrowRight, MessageSquarePlus, Activity,
@@ -7,13 +8,14 @@ import {
   TrendingUp, Crosshair, Shield, HelpCircle, RouteIcon,
   AlertCircle, FileQuestion, Clock, TrendingDown,
   ThumbsDown, Info, Gauge, Star, BarChart2,
-  BookOpen, MessageCircle
+  BookOpen, MessageCircle, ExternalLink
 } from "lucide-react";
 import type {
   CouncilSynthesis, DecisionOption, DisagreementPoint,
   ModelContribution, ResolutionEngine
 } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { ProseToList } from "./ProseToList";
 
 interface SynthesisPanelProps {
   synthesis: CouncilSynthesis;
@@ -220,9 +222,26 @@ function parseFollowUpQuestion(q: string): { category: string | null; text: stri
   return { category: null, text: q };
 }
 
+/* ── Question Quality chip categories ── */
+const QQ_MISSING_CATEGORIES = [
+  { key: "constraints", label: "Missing constraints", color: "text-amber-700 dark:text-amber-400", bg: "bg-amber-50 dark:bg-amber-500/10", border: "border-amber-200 dark:border-amber-500/20" },
+  { key: "budget", label: "Missing budget/timeline", color: "text-orange-700 dark:text-orange-400", bg: "bg-orange-50 dark:bg-orange-500/10", border: "border-orange-200 dark:border-orange-500/20" },
+  { key: "goals", label: "Missing goals", color: "text-blue-700 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-500/10", border: "border-blue-200 dark:border-blue-500/20" },
+  { key: "stakeholders", label: "Missing stakeholders", color: "text-violet-700 dark:text-violet-400", bg: "bg-violet-50 dark:bg-violet-500/10", border: "border-violet-200 dark:border-violet-500/20" },
+];
+
+function classifyGap(gap: string): string {
+  const lower = gap.toLowerCase();
+  if (lower.includes("budget") || lower.includes("cost") || lower.includes("time") || lower.includes("deadline") || lower.includes("timeline")) return "budget";
+  if (lower.includes("goal") || lower.includes("objective") || lower.includes("success") || lower.includes("metric")) return "goals";
+  if (lower.includes("stakeholder") || lower.includes("team") || lower.includes("decision maker") || lower.includes("approver")) return "stakeholders";
+  return "constraints";
+}
+
 /* ── main component ── */
 
 export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelProps) {
+  const [, setLocation] = useLocation();
   const s = synthesis as SynthesisExtended;
 
   const disagreements: DisagreementPoint[] = (s.disagreementPoints as DisagreementPoint[] | undefined) ??
@@ -337,6 +356,11 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
   const contrarianView = s.contrarianView;
   const benchmarkContext = s.benchmarkContext;
 
+  const handleFollowUpNavigate = (question: string) => {
+    const params = new URLSearchParams({ q: question });
+    setLocation(`/?${params.toString()}`);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 24 }}
@@ -404,9 +428,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
               <div className="text-xs text-muted-foreground">Council verdict — decision-ready</div>
             </div>
           </div>
-          <p className="text-base leading-relaxed text-foreground font-medium">
-            {s.summary}
-          </p>
+          <ProseToList text={s.summary} threshold={200} className="text-base font-medium" />
         </div>
       </div>
 
@@ -441,11 +463,20 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
             <span className="font-bold font-mono">{riskLevel}</span>
           </div>
         )}
-        {disagreements.length > 0 && (
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5 text-xs text-muted-foreground">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-            <span>Conflicts:</span>
-            <span className="font-bold text-amber-700 dark:text-amber-400 font-mono">{disagreements.length}</span>
+        <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
+          <Gauge className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+          <span>Confidence:</span>
+          <span className="font-bold text-foreground font-mono">{confidenceScore}/100</span>
+        </div>
+        {qQuality && (
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-muted/30 text-xs text-muted-foreground">
+            <BarChart2 className="h-3.5 w-3.5 text-primary/70 shrink-0" />
+            <span>Q. Quality:</span>
+            <span className={cn("font-bold font-mono",
+              qQuality.score >= 80 ? "text-emerald-600 dark:text-emerald-400"
+              : qQuality.score >= 60 ? "text-amber-600 dark:text-amber-400"
+              : "text-destructive"
+            )}>{qQuality.score}/100</span>
           </div>
         )}
       </div>
@@ -650,7 +681,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </div>
       )}
 
-      {/* ── Non-obvious Insights ── */}
+      {/* ── Non-obvious Insights (collapsed by default) ── */}
       {s.uniqueInsights && s.uniqueInsights.length > 0 && (
         <ExpandableSection
           icon={Lightbulb}
@@ -671,7 +702,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── What We Still Don't Know ── */}
+      {/* ── What We Still Don't Know (collapsed by default) ── */}
       {s.evidenceGaps.length > 0 && (
         <ExpandableSection
           icon={FileQuestion}
@@ -693,7 +724,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── Question Quality Score ── */}
+      {/* ── Question Quality Score (enhanced, collapsed by default) ── */}
       {qQuality && (
         <ExpandableSection
           icon={Gauge}
@@ -702,32 +733,31 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
           defaultOpen={false}
           storageKey="council-section-question-quality"
         >
-          <div className="mt-3 space-y-3">
+          <div className="mt-3 space-y-4">
             <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
               <div
-                className={cn("h-full rounded-full",
+                className={cn("h-full rounded-full transition-all",
                   qQuality.score >= 80 ? "bg-emerald-500" : qQuality.score >= 60 ? "bg-amber-500" : "bg-destructive"
                 )}
                 style={{ width: `${qQuality.score}%` }}
               />
             </div>
-            {qQuality.strengths.length > 0 && (
-              <div>
-                <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1.5">✓ What worked</div>
-                <ul className="space-y-1">
-                  {qQuality.strengths.map((s: string, i: number) => (
-                    <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
-                      <CheckCircle2 className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
-                      {s}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+
+            {/* Missing context chips */}
             {qQuality.gaps.length > 0 && (
               <div>
-                <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1.5">✗ To improve next time</div>
-                <ul className="space-y-1">
+                <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Context gaps detected</div>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {qQuality.gaps.map((gap: string, i: number) => {
+                    const cat = QQ_MISSING_CATEGORIES.find((c) => c.key === classifyGap(gap)) ?? QQ_MISSING_CATEGORIES[0];
+                    return (
+                      <span key={i} className={cn("text-[11px] font-medium px-2.5 py-1 rounded-full border", cat.bg, cat.border, cat.color)}>
+                        {cat.label}
+                      </span>
+                    );
+                  })}
+                </div>
+                <ul className="space-y-1.5">
                   {qQuality.gaps.map((g: string, i: number) => (
                     <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
                       <AlertTriangle className="h-3 w-3 text-amber-500 mt-0.5 shrink-0" />
@@ -737,11 +767,32 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
                 </ul>
               </div>
             )}
+
+            {qQuality.strengths.length > 0 && (
+              <div>
+                <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1.5">✓ What worked well</div>
+                <ul className="space-y-1">
+                  {qQuality.strengths.map((str: string, i: number) => (
+                    <li key={i} className="text-xs text-foreground/80 flex items-start gap-1.5">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-500 mt-0.5 shrink-0" />
+                      {str}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {qQuality.gaps.length > 0 && (
+              <div className="p-3 rounded-lg bg-primary/5 border border-primary/20">
+                <div className="text-[10px] font-semibold text-primary uppercase tracking-wider mb-1.5">💡 How to improve next time</div>
+                <p className="text-xs text-foreground/80">Add specific constraints, budget range, timeline, success metrics, and who else is involved in the decision. More context → higher confidence scores.</p>
+              </div>
+            )}
           </div>
         </ExpandableSection>
       )}
 
-      {/* ── Decision Matrix ── */}
+      {/* ── Decision Matrix (collapsed by default) ── */}
       {s.decisionMatrix && s.decisionMatrix.length > 0 && (
         <ExpandableSection
           icon={Scale}
@@ -767,7 +818,7 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── Individual Model Contributions ── */}
+      {/* ── Individual Model Contributions (collapsed by default) ── */}
       {modelContribs.length > 0 && (
         <ExpandableSection
           icon={Brain}
@@ -797,41 +848,79 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
         </ExpandableSection>
       )}
 
-      {/* ── Follow-up Intelligence ── */}
-      {onFollowUpClick && s.followUpQuestions && s.followUpQuestions.length > 0 && (
+      {/* ── Follow-up Intelligence — clickable cards navigate to new session ── */}
+      {s.followUpQuestions && s.followUpQuestions.length > 0 && (
         <div className="pt-2 border-t border-border/50">
           <div className="flex items-center gap-2 mb-3">
             <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-mono">
-              Deepen the analysis
+              Suggested follow-up questions
             </span>
-            <span className="text-[10px] text-muted-foreground/60">— opens a new Council session</span>
+            <span className="text-[10px] text-muted-foreground/60">— click to start a new council</span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {s.followUpQuestions.map((q: string, i: number) => {
               const { category, text } = parseFollowUpQuestion(q);
               const style = category ? FU_CATEGORIES[category] : null;
               return (
                 <button
                   key={i}
-                  onClick={() => onFollowUpClick(text)}
+                  onClick={() => handleFollowUpNavigate(text)}
                   className={cn(
-                    "text-left text-xs px-3 py-2 rounded-lg border transition-all duration-150 max-w-sm",
+                    "group text-left text-xs px-3 py-2.5 rounded-lg border transition-all duration-150 flex items-start gap-2",
                     style
                       ? cn(style.bg, style.border, style.color, "hover:brightness-95")
                       : "border-border/60 bg-card text-foreground/80 hover:text-primary hover:border-primary/30 hover:bg-primary/5"
                   )}
                 >
-                  {style && (
-                    <span className={cn("text-[10px] font-bold uppercase tracking-wider mr-1.5 opacity-70", style.color)}>
-                      {style.label}:
-                    </span>
-                  )}
-                  {text}
+                  <div className="flex-1">
+                    {style && (
+                      <span className={cn("text-[10px] font-bold uppercase tracking-wider mr-1.5 opacity-70", style.color)}>
+                        {style.label}:
+                      </span>
+                    )}
+                    {text}
+                  </div>
+                  <ExternalLink className="h-3 w-3 shrink-0 mt-0.5 opacity-0 group-hover:opacity-60 transition-opacity" />
                 </button>
               );
             })}
           </div>
+          {onFollowUpClick && (
+            <div className="mt-3 pt-3 border-t border-border/40">
+              <div className="flex items-center gap-2 mb-2">
+                <MessageSquarePlus className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider font-mono">
+                  Or ask within this session
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {s.followUpQuestions.slice(0, 2).map((q: string, i: number) => {
+                  const { category, text } = parseFollowUpQuestion(q);
+                  const style = category ? FU_CATEGORIES[category] : null;
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => onFollowUpClick(text)}
+                      className={cn(
+                        "text-left text-xs px-3 py-2 rounded-lg border transition-all duration-150 max-w-xs",
+                        style
+                          ? cn(style.bg, style.border, style.color, "hover:brightness-95")
+                          : "border-border/60 bg-card text-foreground/80 hover:text-primary hover:border-primary/30 hover:bg-primary/5"
+                      )}
+                    >
+                      {style && (
+                        <span className={cn("text-[10px] font-bold uppercase tracking-wider mr-1.5 opacity-70", style.color)}>
+                          {style.label}:
+                        </span>
+                      )}
+                      {text}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

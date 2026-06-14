@@ -107,9 +107,9 @@ paths:
 
   /council/sessions/{id}/outcome:
     patch:
-      operationId: updateCouncilSessionOutcome
+      operationId: updateSessionOutcome
       tags: [council]
-      summary: Update the outcome status of a completed session
+      summary: Update the outcome status of a council session
       parameters:
         - name: id
           in: path
@@ -121,7 +121,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OutcomeStatusInput"
+              $ref: "#/components/schemas/SessionOutcomeInput"
       responses:
         "200":
           description: Updated session
@@ -357,8 +357,8 @@ components:
           type: string
           enum: [pending, processing, complete, error]
         outcomeStatus:
-          type: ["string", "null"]
-          enum: [implemented, partially_implemented, declined, pending_review, null]
+          type: string
+          enum: [pending, successful, partially_successful, unsuccessful]
         createdAt:
           type: string
           format: date-time
@@ -370,8 +370,18 @@ components:
         - query
         - mode
         - status
+        - outcomeStatus
         - createdAt
         - updatedAt
+
+    SessionOutcomeInput:
+      type: object
+      properties:
+        outcomeStatus:
+          type: string
+          enum: [pending, successful, partially_successful, unsuccessful]
+      required:
+        - outcomeStatus
 
     CouncilSessionInput:
       type: object
@@ -645,8 +655,8 @@ components:
         status:
           type: string
         outcomeStatus:
-          type: ["string", "null"]
-          enum: [implemented, partially_implemented, declined, pending_review, null]
+          type: string
+          enum: [pending, successful, partially_successful, unsuccessful]
         modelResponses:
           type: array
           items:
@@ -665,6 +675,7 @@ components:
         - id
         - query
         - mode
+        - outcomeStatus
         - status
         - modelResponses
         - createdAt

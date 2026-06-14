@@ -33,8 +33,8 @@ import type {
   OpenaiError,
   OpenaiMessage,
   OpenaiMessageInput,
-  OutcomeStatusInput,
-  QueryInput
+  QueryInput,
+  SessionOutcomeInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -422,7 +422,7 @@ export const useDeleteCouncilSession = <TError = ErrorType<ApiError>,
       return useMutation(getDeleteCouncilSessionMutationOptions(options));
     }
 
-export const getUpdateCouncilSessionOutcomeUrl = (id: number,) => {
+export const getUpdateSessionOutcomeUrl = (id: number,) => {
 
 
 
@@ -431,29 +431,29 @@ export const getUpdateCouncilSessionOutcomeUrl = (id: number,) => {
 }
 
 /**
- * @summary Update the outcome status of a completed session
+ * @summary Update the outcome status of a council session
  */
-export const updateCouncilSessionOutcome = async (id: number,
-    outcomeStatusInput: OutcomeStatusInput, options?: RequestInit): Promise<CouncilSession> => {
+export const updateSessionOutcome = async (id: number,
+    sessionOutcomeInput: SessionOutcomeInput, options?: RequestInit): Promise<CouncilSession> => {
 
-  return customFetch<CouncilSession>(getUpdateCouncilSessionOutcomeUrl(id),
+  return customFetch<CouncilSession>(getUpdateSessionOutcomeUrl(id),
   {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
-      outcomeStatusInput,)
+      sessionOutcomeInput,)
   }
 );}
 
 
 
 
-export const getUpdateCouncilSessionOutcomeMutationOptions = <TError = ErrorType<ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCouncilSessionOutcome>>, TError,{id: number;data: BodyType<OutcomeStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateCouncilSessionOutcome>>, TError,{id: number;data: BodyType<OutcomeStatusInput>}, TContext> => {
+export const getUpdateSessionOutcomeMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSessionOutcome>>, TError,{id: number;data: BodyType<SessionOutcomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSessionOutcome>>, TError,{id: number;data: BodyType<SessionOutcomeInput>}, TContext> => {
 
-const mutationKey = ['updateCouncilSessionOutcome'];
+const mutationKey = ['updateSessionOutcome'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -463,10 +463,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCouncilSessionOutcome>>, {id: number;data: BodyType<OutcomeStatusInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSessionOutcome>>, {id: number;data: BodyType<SessionOutcomeInput>}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  updateCouncilSessionOutcome(id,data,requestOptions)
+          return  updateSessionOutcome(id,data,requestOptions)
         }
 
 
@@ -476,22 +476,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UpdateCouncilSessionOutcomeMutationResult = NonNullable<Awaited<ReturnType<typeof updateCouncilSessionOutcome>>>
-    export type UpdateCouncilSessionOutcomeMutationBody = BodyType<OutcomeStatusInput>
-    export type UpdateCouncilSessionOutcomeMutationError = ErrorType<ApiError>
+    export type UpdateSessionOutcomeMutationResult = NonNullable<Awaited<ReturnType<typeof updateSessionOutcome>>>
+    export type UpdateSessionOutcomeMutationBody = BodyType<SessionOutcomeInput>
+    export type UpdateSessionOutcomeMutationError = ErrorType<ApiError>
 
     /**
- * @summary Update the outcome status of a completed session
+ * @summary Update the outcome status of a council session
  */
-export const useUpdateCouncilSessionOutcome = <TError = ErrorType<ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCouncilSessionOutcome>>, TError,{id: number;data: BodyType<OutcomeStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useUpdateSessionOutcome = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSessionOutcome>>, TError,{id: number;data: BodyType<SessionOutcomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof updateCouncilSessionOutcome>>,
+        Awaited<ReturnType<typeof updateSessionOutcome>>,
         TError,
-        {id: number;data: BodyType<OutcomeStatusInput>},
+        {id: number;data: BodyType<SessionOutcomeInput>},
         TContext
       > => {
-      return useMutation(getUpdateCouncilSessionOutcomeMutationOptions(options));
+      return useMutation(getUpdateSessionOutcomeMutationOptions(options));
     }
 
 export const getAnalyzeQueryUrl = (id: number,) => {

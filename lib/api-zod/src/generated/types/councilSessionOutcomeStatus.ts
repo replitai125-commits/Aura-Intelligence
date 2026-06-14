@@ -6,15 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * @nullable
- */
-export type CouncilSessionOutcomeStatus = typeof CouncilSessionOutcomeStatus[keyof typeof CouncilSessionOutcomeStatus] | null;
+export type CouncilSessionOutcomeStatus = typeof CouncilSessionOutcomeStatus[keyof typeof CouncilSessionOutcomeStatus];
 
 
 export const CouncilSessionOutcomeStatus = {
-  implemented: 'implemented',
-  partially_implemented: 'partially_implemented',
-  declined: 'declined',
-  pending_review: 'pending_review',
+  pending: 'pending',
+  successful: 'successful',
+  partially_successful: 'partially_successful',
+  unsuccessful: 'unsuccessful',
 } as const;

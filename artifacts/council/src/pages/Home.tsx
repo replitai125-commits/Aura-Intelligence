@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation, useSearch } from "wouter";
+import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
@@ -76,16 +76,20 @@ export default function Home() {
   const search = useSearch();
   const { user } = useAuth();
   const uid = user?.id;
+
   const [prefillQuery, setPrefillQuery] = useState<string | undefined>(() => {
-    const params = new URLSearchParams(search);
+    const params = new URLSearchParams(window.location.search);
     return params.get("q") ?? undefined;
   });
 
   useEffect(() => {
-    const params = new URLSearchParams(search);
+    const params = new URLSearchParams(window.location.search);
     const q = params.get("q");
-    if (q) setPrefillQuery(q);
-  }, [search]);
+    if (q) {
+      setPrefillQuery(q);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   const { data: stats } = useGetCouncilStats({
     query: { queryKey: [...getGetCouncilStatsQueryKey(), uid], enabled: !!uid },

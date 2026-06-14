@@ -40,3 +40,5 @@ export * from './outcomeStatusInput';
 export * from './outcomeStatusInputOutcomeStatus';
 export * from './queryInput';
 export * from './resolutionEngine';
+export * from './sessionOutcomeInput';
+export * from './sessionOutcomeInputOutcomeStatus';

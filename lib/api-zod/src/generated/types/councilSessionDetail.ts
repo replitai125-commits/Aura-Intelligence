@@ -14,8 +14,7 @@ export interface CouncilSessionDetail {
   query: string;
   mode: string;
   status: string;
-  /** @nullable */
-  outcomeStatus?: CouncilSessionDetailOutcomeStatus;
+  outcomeStatus: CouncilSessionDetailOutcomeStatus;
   modelResponses: ModelResponse[];
   synthesis?: CouncilSynthesis | null;
   createdAt: Date;

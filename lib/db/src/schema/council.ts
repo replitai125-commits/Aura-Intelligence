@@ -10,7 +10,7 @@ export const councilSessionsTable = pgTable(
     query: text("query").notNull(),
     mode: text("mode").notNull().default("strategic_decision"),
     status: text("status").notNull().default("pending"),
-    outcomeStatus: text("outcome_status"),
+    outcomeStatus: text("outcome_status").notNull().default("pending"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -71,3 +71,25 @@ export const councilSynthesesTable = pgTable(
 export const insertCouncilSynthesisSchema = createInsertSchema(councilSynthesesTable).omit({ id: true, createdAt: true });
 export type InsertCouncilSynthesis = z.infer<typeof insertCouncilSynthesisSchema>;
 export type CouncilSynthesis = typeof councilSynthesesTable.$inferSelect;
+
+export const decisionMemoryTable = pgTable(
+  "decision_memory",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id"),
+    sessionId: integer("session_id").references(() => councilSessionsTable.id, { onDelete: "set null" }),
+    decisionSummary: text("decision_summary").notNull(),
+    assumptions: jsonb("assumptions").notNull().default([]),
+    outcomeStatus: text("outcome_status").notNull().default("pending"),
+    followUpSessionId: integer("follow_up_session_id").references(() => councilSessionsTable.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("decision_memory_user_id_idx").on(table.userId),
+    index("decision_memory_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export const insertDecisionMemorySchema = createInsertSchema(decisionMemoryTable).omit({ id: true, createdAt: true });
+export type InsertDecisionMemory = z.infer<typeof insertDecisionMemorySchema>;
+export type DecisionMemory = typeof decisionMemoryTable.$inferSelect;
