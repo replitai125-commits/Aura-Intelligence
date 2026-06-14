@@ -10,6 +10,8 @@ import {
   CreateCouncilSessionBody,
   CouncilFollowUpParams,
   CouncilFollowUpBody,
+  UpdateCouncilSessionOutcomeParams,
+  UpdateCouncilSessionOutcomeBody,
 } from "@workspace/api-zod";
 import {
   runCouncilAnalysis, runFollowUp, runFollowUpCouncil, classifyQuery,
@@ -268,6 +270,48 @@ router.get("/council/sessions/:id", async (req, res): Promise<void> => {
         }
       : null,
   });
+});
+
+router.patch("/council/sessions/:id/outcome", async (req, res): Promise<void> => {
+  const params = UpdateCouncilSessionOutcomeParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateCouncilSessionOutcomeBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const userId = extractUserId(req);
+
+  const [existing] = await db
+    .select()
+    .from(councilSessionsTable)
+    .where(eq(councilSessionsTable.id, params.data.id));
+
+  if (!existing) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  if (existing.userId && userId && existing.userId !== userId) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(councilSessionsTable)
+    .set({
+      outcomeStatus: parsed.data.outcomeStatus,
+      updatedAt: new Date(),
+    })
+    .where(eq(councilSessionsTable.id, params.data.id))
+    .returning();
+
+  res.json(updated);
 });
 
 router.delete("/council/sessions/:id", async (req, res): Promise<void> => {

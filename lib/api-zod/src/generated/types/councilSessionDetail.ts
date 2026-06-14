@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CouncilSessionDetailOutcomeStatus } from './councilSessionDetailOutcomeStatus';
 import type { CouncilSynthesis } from './councilSynthesis';
 import type { ModelResponse } from './modelResponse';
 
@@ -13,6 +14,8 @@ export interface CouncilSessionDetail {
   query: string;
   mode: string;
   status: string;
+  /** @nullable */
+  outcomeStatus?: CouncilSessionDetailOutcomeStatus;
   modelResponses: ModelResponse[];
   synthesis?: CouncilSynthesis | null;
   createdAt: Date;

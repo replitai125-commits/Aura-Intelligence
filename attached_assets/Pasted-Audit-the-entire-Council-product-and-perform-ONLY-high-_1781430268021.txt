@@ -1,0 +1,129 @@
+Audit the entire Council product and perform ONLY high-impact improvements that increase user trust, retention, conversion, and perceived value. Do not redesign the product from scratch. Keep the existing visual style and architecture.
+
+IMPROVEMENTS TO IMPLEMENT:
+
+1. DECISION CARD (ABOVE EVERYTHING)
+At the top of every completed report add a compact executive decision card containing:
+- Final Recommendation
+- Confidence Score
+- Risk Level
+- Recommended Next Action
+- Estimated Research Time Saved
+- Models Consulted
+
+This must fit on one screen and be understandable in under 10 seconds.
+
+2. COLLAPSE LONG CONTENT
+Make the following sections collapsed by default:
+- Individual Model Perspectives
+- Raw Model Responses
+- Decision Matrix
+- Non-obvious Insights
+- What We Still Don't Know
+
+Keep Executive Summary, Recommendation, Confidence, Consensus Findings, Key Disagreements and Action Plan expanded.
+
+3. IMPROVE QUESTION QUALITY SYSTEM
+Question Quality score must explain WHY.
+Show:
+- Missing context
+- Missing constraints
+- Missing budget/timeline if applicable
+- Missing goals if applicable
+
+Display specific suggestions for improving the question.
+
+4. CLICKABLE FOLLOW-UP SYSTEM
+Every follow-up card should become actionable.
+When clicked:
+- automatically create a new council session
+- prefill the selected follow-up question
+- run a deeper analysis
+
+5. OUTCOME TRACKING FOUNDATION
+Create database schema and UI for future outcome tracking:
+- Decision Status
+- Outcome Pending
+- Successful
+- Partially Successful
+- Unsuccessful
+
+Add this to history entries and report pages.
+
+6. DECISION HISTORY IMPROVEMENT
+Add:
+- Search
+- Filters
+- Sort by confidence
+- Sort by date
+- Sort by risk
+- Sort by category
+
+7. BETTER METRICS BAR
+Replace simple metrics with:
+- Confidence Score
+- Risk Level
+- Models Used
+- Research Saved
+- Question Quality
+- Decision Category
+
+8. IMPROVE TRUST SIGNALS
+Add:
+- Timestamp
+- Models consulted
+- Analysis duration
+- Confidence explanation
+- Risk explanation
+
+9. DECISION MEMORY PREPARATION
+Create architecture for remembering past decisions:
+- user decisions
+- assumptions
+- outcomes
+- follow-up decisions
+
+Store but do not yet expose complex memory features.
+
+10. REPORT READABILITY
+Reduce large walls of text.
+Convert lengthy paragraphs into:
+- bullets
+- highlighted findings
+- short summaries
+- concise recommendations
+
+11. EMPTY STATE IMPROVEMENTS
+When no history exists:
+Show examples:
+- Startup decisions
+- Pricing decisions
+- Hiring decisions
+- Market entry decisions
+- Product strategy decisions
+
+12. FINAL QA PASS
+Check every page:
+- Dashboard
+- History
+- Settings
+- Authentication
+- Usage/Credits
+- Report pages
+- Session pages
+
+Verify:
+- all buttons work
+- all routes work
+- all loading states work
+- all error states work
+- all database operations work
+- all API calls work
+- no dead links
+- no placeholder content
+- no console errors
+
+Do not add enterprise features, team features, Slack integrations, mobile apps, voice mode, or unnecessary complexity.
+
+Goal:
+Make Council feel like a premium decision intelligence product that users would trust and pay for while keeping the current product focused and simple.

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { ModeBadge, modeConfig } from "@/components/council/ModeBadge";
+import { OutcomePicker, outcomeStatusDisplay } from "@/components/council/OutcomePicker";
 import {
   useListCouncilSessions,
   useDeleteCouncilSession,
@@ -13,7 +14,8 @@ import { format, formatDistanceToNow } from "date-fns";
 import {
   Brain, Trash2, ArrowRight, Search,
   Filter, Loader2, CheckCircle2,
-  Clock, Sparkles, Target, Shield
+  Clock, Sparkles, Target, Shield,
+  SortAsc, SortDesc, ArrowUpDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -27,6 +29,15 @@ const STATUS_CONFIG = {
 };
 
 const ALL_MODES = ["all", ...Object.keys(modeConfig)];
+
+type SortKey = "newest" | "oldest";
+
+const EXAMPLE_DECISIONS = [
+  "Should I hire a full-time engineer or use contractors for the next 6 months?",
+  "Should I raise a Series A now or stay bootstrapped until $1M ARR?",
+  "Build vs buy: should we build our own auth system or use Clerk?",
+  "Which market should we enter first — EU or APAC?",
+];
 
 export default function History() {
   const [, setLocation] = useLocation();
@@ -43,6 +54,8 @@ export default function History() {
   const deleteSession = useDeleteCouncilSession();
   const [search, setSearch] = useState("");
   const [modeFilter, setModeFilter] = useState("all");
+  const [outcomeFilter, setOutcomeFilter] = useState("all");
+  const [sortKey, setSortKey] = useState<SortKey>("newest");
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
@@ -58,14 +71,27 @@ export default function History() {
     );
   };
 
-  const filtered = (sessions ?? []).filter((s) => {
+  const sorted = [...(sessions ?? [])].sort((a, b) => {
+    const da = new Date(a.createdAt).getTime();
+    const db = new Date(b.createdAt).getTime();
+    return sortKey === "newest" ? db - da : da - db;
+  });
+
+  const filtered = sorted.filter((s) => {
     const matchesSearch = !search || s.query.toLowerCase().includes(search.toLowerCase());
     const matchesMode = modeFilter === "all" || s.mode === modeFilter;
-    return matchesSearch && matchesMode;
+    const matchesOutcome =
+      outcomeFilter === "all" ? true
+      : outcomeFilter === "none" ? !s.outcomeStatus
+      : s.outcomeStatus === outcomeFilter;
+    return matchesSearch && matchesMode && matchesOutcome;
   });
 
   const completed = (sessions ?? []).filter((s) => s.status === "complete").length;
   const inProgress = (sessions ?? []).filter((s) => s.status === "processing" || s.status === "pending").length;
+  const tracked = (sessions ?? []).filter((s) => s.outcomeStatus).length;
+
+  const hasActiveFilters = search || modeFilter !== "all" || outcomeFilter !== "all";
 
   return (
     <Shell>
@@ -94,6 +120,12 @@ export default function History() {
                   <span className="text-muted-foreground">{inProgress} active</span>
                 </div>
               )}
+              {tracked > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <Target className="h-3.5 w-3.5 text-emerald-500" />
+                  <span className="text-muted-foreground">{tracked} tracked</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -104,6 +136,7 @@ export default function History() {
             <p className="text-sm">Loading sessions…</p>
           </div>
         ) : !sessions || sessions.length === 0 ? (
+          /* ── True empty state ── */
           <div className="rounded-xl border border-dashed border-border bg-muted/10 p-12 text-center space-y-6">
             <div className="flex justify-center">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center">
@@ -128,13 +161,26 @@ export default function History() {
                 </div>
               ))}
             </div>
+            {/* Example decisions */}
+            <div className="max-w-lg mx-auto space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Try one of these</p>
+              {EXAMPLE_DECISIONS.map((q, i) => (
+                <button
+                  key={i}
+                  onClick={() => setLocation(`/?q=${encodeURIComponent(q)}`)}
+                  className="w-full text-left text-xs px-3.5 py-2.5 rounded-lg border border-border/60 bg-card hover:border-primary/30 hover:bg-primary/5 hover:text-primary text-foreground/70 transition-all"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
             <Button size="sm" onClick={() => setLocation("/")}>
               Run your first council
             </Button>
           </div>
         ) : (
           <>
-            {/* Filters */}
+            {/* Filters + Sort row */}
             <div className="flex flex-col sm:flex-row gap-3">
               {/* Search */}
               <div className="relative flex-1">
@@ -148,8 +194,33 @@ export default function History() {
                 />
               </div>
 
+              {/* Sort */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <div className="flex gap-1">
+                  {(["newest", "oldest"] as SortKey[]).map((key) => (
+                    <button
+                      key={key}
+                      onClick={() => setSortKey(key)}
+                      className={cn(
+                        "flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-all",
+                        sortKey === key
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-border text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {key === "newest" ? <SortDesc className="h-3 w-3" /> : <SortAsc className="h-3 w-3" />}
+                      {key === "newest" ? "Newest" : "Oldest"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Mode + Outcome filter row */}
+            <div className="flex flex-col sm:flex-row gap-3">
               {/* Mode filter */}
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <div className="flex gap-1 flex-wrap">
                   {ALL_MODES.map((m) => (
@@ -163,7 +234,34 @@ export default function History() {
                           : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-border/80"
                       )}
                     >
-                      {m === "all" ? "All" : (modeConfig[m]?.label ?? m)}
+                      {m === "all" ? "All modes" : (modeConfig[m]?.label ?? m)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Outcome filter */}
+              <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto">
+                <Target className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <div className="flex gap-1 flex-wrap">
+                  {[
+                    { key: "all", label: "All outcomes" },
+                    { key: "implemented", label: "Implemented" },
+                    { key: "partially_implemented", label: "Partial" },
+                    { key: "declined", label: "Declined" },
+                    { key: "none", label: "Untracked" },
+                  ].map(({ key, label }) => (
+                    <button
+                      key={key}
+                      onClick={() => setOutcomeFilter(key)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md text-xs font-medium border transition-all",
+                        outcomeFilter === key
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-border/80"
+                      )}
+                    >
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -176,7 +274,7 @@ export default function History() {
                 <Search className="h-8 w-8 text-muted-foreground/30 mb-3" />
                 <p className="text-sm font-medium text-foreground">No sessions match your filters</p>
                 <button
-                  onClick={() => { setSearch(""); setModeFilter("all"); }}
+                  onClick={() => { setSearch(""); setModeFilter("all"); setOutcomeFilter("all"); }}
                   className="text-xs text-primary hover:underline mt-2"
                 >
                   Clear filters
@@ -186,6 +284,7 @@ export default function History() {
               <div className="space-y-2">
                 {filtered.map((session) => {
                   const status = STATUS_CONFIG[session.status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
+                  const outcome = outcomeStatusDisplay(session.outcomeStatus as "implemented" | "partially_implemented" | "declined" | "pending_review" | null ?? null);
                   return (
                     <div
                       key={session.id}
@@ -200,7 +299,7 @@ export default function History() {
                         <div className="text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate pr-2">
                           {session.query}
                         </div>
-                        <div className="flex items-center gap-2 mt-1.5">
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                           <ModeBadge mode={session.mode} />
                           <span className="text-[11px] text-muted-foreground font-mono">
                             {format(new Date(session.createdAt), "MMM d, yyyy")}
@@ -208,11 +307,28 @@ export default function History() {
                           <span className="text-[11px] text-muted-foreground hidden sm:block">
                             · {formatDistanceToNow(new Date(session.createdAt), { addSuffix: true })}
                           </span>
+                          {outcome && (
+                            <span className={cn(
+                              "text-[11px] font-medium px-1.5 py-0.5 rounded-md border",
+                              outcome.color, outcome.bg, outcome.border
+                            )}>
+                              {outcome.label}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {/* Outcome + Actions */}
+                      <div className="flex items-center gap-1.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {session.status === "complete" && (
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <OutcomePicker
+                              sessionId={session.id}
+                              currentOutcome={(session.outcomeStatus as "implemented" | "partially_implemented" | "declined" | "pending_review" | null) ?? null}
+                              compact
+                            />
+                          </div>
+                        )}
                         <button
                           className="flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                           onClick={(e) => handleDelete(e, session.id)}

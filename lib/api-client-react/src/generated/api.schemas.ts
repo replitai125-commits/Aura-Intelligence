@@ -34,11 +34,26 @@ export const CouncilSessionStatus = {
   error: 'error',
 } as const;
 
+/**
+ * @nullable
+ */
+export type CouncilSessionOutcomeStatus = typeof CouncilSessionOutcomeStatus[keyof typeof CouncilSessionOutcomeStatus] | null;
+
+
+export const CouncilSessionOutcomeStatus = {
+  implemented: 'implemented',
+  partially_implemented: 'partially_implemented',
+  declined: 'declined',
+  pending_review: 'pending_review',
+} as const;
+
 export interface CouncilSession {
   id: number;
   query: string;
   mode: CouncilSessionMode;
   status: CouncilSessionStatus;
+  /** @nullable */
+  outcomeStatus?: CouncilSessionOutcomeStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +77,24 @@ export interface CouncilSessionInput {
   query: string;
   /** @nullable */
   mode?: CouncilSessionInputMode;
+}
+
+/**
+ * @nullable
+ */
+export type OutcomeStatusInputOutcomeStatus = typeof OutcomeStatusInputOutcomeStatus[keyof typeof OutcomeStatusInputOutcomeStatus] | null;
+
+
+export const OutcomeStatusInputOutcomeStatus = {
+  implemented: 'implemented',
+  partially_implemented: 'partially_implemented',
+  declined: 'declined',
+  pending_review: 'pending_review',
+} as const;
+
+export interface OutcomeStatusInput {
+  /** @nullable */
+  outcomeStatus: OutcomeStatusInputOutcomeStatus;
 }
 
 export interface QueryInput {
@@ -173,11 +206,26 @@ export interface CouncilSynthesis {
   createdAt: string;
 }
 
+/**
+ * @nullable
+ */
+export type CouncilSessionDetailOutcomeStatus = typeof CouncilSessionDetailOutcomeStatus[keyof typeof CouncilSessionDetailOutcomeStatus] | null;
+
+
+export const CouncilSessionDetailOutcomeStatus = {
+  implemented: 'implemented',
+  partially_implemented: 'partially_implemented',
+  declined: 'declined',
+  pending_review: 'pending_review',
+} as const;
+
 export interface CouncilSessionDetail {
   id: number;
   query: string;
   mode: string;
   status: string;
+  /** @nullable */
+  outcomeStatus?: CouncilSessionDetailOutcomeStatus;
   modelResponses: ModelResponse[];
   synthesis?: CouncilSynthesis | null;
   createdAt: string;

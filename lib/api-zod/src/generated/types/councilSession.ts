@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CouncilSessionMode } from './councilSessionMode';
+import type { CouncilSessionOutcomeStatus } from './councilSessionOutcomeStatus';
 import type { CouncilSessionStatus } from './councilSessionStatus';
 
 export interface CouncilSession {
@@ -13,6 +14,8 @@ export interface CouncilSession {
   query: string;
   mode: CouncilSessionMode;
   status: CouncilSessionStatus;
+  /** @nullable */
+  outcomeStatus?: CouncilSessionOutcomeStatus;
   createdAt: Date;
   updatedAt: Date;
 }

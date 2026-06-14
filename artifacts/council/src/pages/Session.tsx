@@ -16,6 +16,7 @@ import {
   Brain, Cpu, MessageSquarePlus, ChevronDown, ChevronUp, Download
 } from "lucide-react";
 import { exportSessionToPDF } from "@/lib/export-pdf";
+import { OutcomePicker } from "@/components/council/OutcomePicker";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -85,7 +86,9 @@ export default function Session() {
     }
   }, [streamState.creditExhausted]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleChipClick = (question: string) => setPrefillQuestion(question);
+  const handleChipClick = (question: string) => {
+    setLocation(`/?q=${encodeURIComponent(question)}`);
+  };
 
   /* ── Loading ── */
   if (isLoading) {
@@ -211,7 +214,14 @@ export default function Session() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {session.status === "complete" && (
+              <OutcomePicker
+                sessionId={session.id}
+                currentOutcome={(session.outcomeStatus as "implemented" | "partially_implemented" | "declined" | "pending_review" | null) ?? null}
+                compact
+              />
+            )}
             {session.status === "complete" && synthesis && (
               <Button
                 variant="outline"

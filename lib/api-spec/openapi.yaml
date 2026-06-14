@@ -105,6 +105,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /council/sessions/{id}/outcome:
+    patch:
+      operationId: updateCouncilSessionOutcome
+      tags: [council]
+      summary: Update the outcome status of a completed session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutcomeStatusInput"
+      responses:
+        "200":
+          description: Updated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CouncilSession"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /council/sessions/{id}/analyze:
     post:
       operationId: analyzeQuery
@@ -325,6 +356,9 @@ components:
         status:
           type: string
           enum: [pending, processing, complete, error]
+        outcomeStatus:
+          type: ["string", "null"]
+          enum: [implemented, partially_implemented, declined, pending_review, null]
         createdAt:
           type: string
           format: date-time
@@ -350,6 +384,15 @@ components:
           enum: [factual_verification, strategic_decision, creative_ideation, trade_off_analysis, planning_execution, null]
       required:
         - query
+
+    OutcomeStatusInput:
+      type: object
+      properties:
+        outcomeStatus:
+          type: ["string", "null"]
+          enum: [implemented, partially_implemented, declined, pending_review, null]
+      required:
+        - outcomeStatus
 
     QueryInput:
       type: object
@@ -601,6 +644,9 @@ components:
           type: string
         status:
           type: string
+        outcomeStatus:
+          type: ["string", "null"]
+          enum: [implemented, partially_implemented, declined, pending_review, null]
         modelResponses:
           type: array
           items:

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useLocation } from "wouter";
+import { useState, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
 import { ModeBadge } from "@/components/council/ModeBadge";
@@ -73,9 +73,19 @@ const staggerItem: Variants = {
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { user } = useAuth();
   const uid = user?.id;
-  const [prefillQuery, setPrefillQuery] = useState<string | undefined>(undefined);
+  const [prefillQuery, setPrefillQuery] = useState<string | undefined>(() => {
+    const params = new URLSearchParams(search);
+    return params.get("q") ?? undefined;
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const q = params.get("q");
+    if (q) setPrefillQuery(q);
+  }, [search]);
 
   const { data: stats } = useGetCouncilStats({
     query: { queryKey: [...getGetCouncilStatsQueryKey(), uid], enabled: !!uid },
