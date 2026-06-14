@@ -266,3 +266,7 @@ export interface FollowUpInput {
   history: FollowUpMessage[];
 }
 
+export type DeleteAllCouncilSessions200 = {
+  deleted: number;
+};
+

@@ -10,6 +10,7 @@ import { useStripePortal, useStripeSubscription } from "@/hooks/use-stripe";
 import {
   useGetCouncilStats,
   getGetCouncilStatsQueryKey,
+  useDeleteAllCouncilSessions,
 } from "@workspace/api-client-react";
 import {
   Settings as SettingsIcon, Palette, Info, Sun, Moon, Monitor,
@@ -182,6 +183,7 @@ export default function Settings() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [referralCopied, setReferralCopied] = useState(false);
 
+  const deleteAllSessions = useDeleteAllCouncilSessions();
   const { subscription, plan: stripePlan, refresh: refreshSubscription } = useStripeSubscription();
   const { openPortal, loading: portalLoading } = useStripePortal();
 
@@ -270,14 +272,18 @@ export default function Settings() {
     if (!user?.id) return;
     setDeleteConfirm(false);
     try {
-      await supabase.from("credit_transactions").delete().eq("user_id", user.id);
-      await supabase.from("user_credits").delete().eq("user_id", user.id);
-      await supabase.from("user_profiles").delete().eq("id", user.id);
+      // Delete all council sessions from the database
+      await deleteAllSessions.mutateAsync();
+      // Best-effort cleanup of Supabase profile data
+      await Promise.allSettled([
+        supabase.from("credit_transactions").delete().eq("user_id", user.id),
+        supabase.from("user_credits").delete().eq("user_id", user.id),
+        supabase.from("user_profiles").delete().eq("id", user.id),
+      ]);
       await signOut();
-      setLocation("/");
       toast.success("Account deleted. Sorry to see you go.");
     } catch {
-      toast.error("Something went wrong. Please try again.");
+      toast.error("Something went wrong deleting your account. Please try again.");
     }
   };
 

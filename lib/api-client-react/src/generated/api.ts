@@ -25,6 +25,7 @@ import type {
   CouncilSessionDetail,
   CouncilSessionInput,
   CouncilStats,
+  DeleteAllCouncilSessions200,
   FollowUpInput,
   HealthStatus,
   QueryInput,
@@ -197,6 +198,76 @@ export function useListCouncilSessions<TData = Awaited<ReturnType<typeof listCou
 
 
 
+
+export const getDeleteAllCouncilSessionsUrl = () => {
+
+
+
+
+  return `/api/council/sessions`
+}
+
+/**
+ * @summary Delete all council sessions for the authenticated user
+ */
+export const deleteAllCouncilSessions = async ( options?: RequestInit): Promise<DeleteAllCouncilSessions200> => {
+
+  return customFetch<DeleteAllCouncilSessions200>(getDeleteAllCouncilSessionsUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteAllCouncilSessionsMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllCouncilSessions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAllCouncilSessions>>, TError,void, TContext> => {
+
+const mutationKey = ['deleteAllCouncilSessions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAllCouncilSessions>>, void> = () => {
+
+
+          return  deleteAllCouncilSessions(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAllCouncilSessionsMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAllCouncilSessions>>>
+
+    export type DeleteAllCouncilSessionsMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Delete all council sessions for the authenticated user
+ */
+export const useDeleteAllCouncilSessions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAllCouncilSessions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAllCouncilSessions>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteAllCouncilSessionsMutationOptions(options));
+    }
 
 export const getCreateCouncilSessionUrl = () => {
 

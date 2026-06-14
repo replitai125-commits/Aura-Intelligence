@@ -41,6 +41,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CouncilSession"
+    delete:
+      operationId: deleteAllCouncilSessions
+      tags: [council]
+      summary: Delete all council sessions for the authenticated user
+      responses:
+        "200":
+          description: Number of sessions deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    type: integer
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     post:
       operationId: createCouncilSession
       tags: [council]

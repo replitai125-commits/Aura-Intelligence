@@ -23,6 +23,7 @@ export * from './councilSynthesisQuestionQuality';
 export * from './councilSynthesisRiskLevel';
 export * from './councilSynthesisScenarioAnalysis';
 export * from './decisionOption';
+export * from './deleteAllCouncilSessions200';
 export * from './disagreementPoint';
 export * from './followUpInput';
 export * from './followUpMessage';

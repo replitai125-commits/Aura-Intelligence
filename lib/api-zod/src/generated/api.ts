@@ -33,6 +33,14 @@ export const ListCouncilSessionsResponse = zod.array(ListCouncilSessionsResponse
 
 
 /**
+ * @summary Delete all council sessions for the authenticated user
+ */
+export const DeleteAllCouncilSessionsResponse = zod.object({
+  "deleted": zod.number()
+})
+
+
+/**
  * @summary Create a new council session
  */
 

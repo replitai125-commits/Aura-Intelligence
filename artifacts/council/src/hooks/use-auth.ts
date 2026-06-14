@@ -106,8 +106,15 @@ export function createAuthState() {
   }, []);
 
   const signOut = useCallback(async () => {
-    // scope: 'local' clears local storage even if the server call fails (e.g. expired token)
-    await supabase.auth.signOut({ scope: "local" });
+    // Clear state immediately so the UI transitions to the login screen right away.
+    // Don't wait for onAuthStateChange — it may be delayed or skipped (e.g. expired token).
+    setUser(null);
+    setSession(null);
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Best-effort — local state already cleared, user is effectively signed out.
+    }
   }, []);
 
   return { user, session, loading, signOut };

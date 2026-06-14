@@ -314,6 +314,21 @@ router.patch("/council/sessions/:id/outcome", async (req, res): Promise<void> =>
   res.json(updated);
 });
 
+router.delete("/council/sessions", async (req, res): Promise<void> => {
+  const userId = extractUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const deleted = await db
+    .delete(councilSessionsTable)
+    .where(eq(councilSessionsTable.userId, userId))
+    .returning({ id: councilSessionsTable.id });
+
+  res.json({ deleted: deleted.length });
+});
+
 router.delete("/council/sessions/:id", async (req, res): Promise<void> => {
   const params = DeleteCouncilSessionParams.safeParse(req.params);
   if (!params.success) {
