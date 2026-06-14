@@ -289,7 +289,33 @@ export function SynthesisPanel({ synthesis, onFollowUpClick }: SynthesisPanelPro
 
   const confidenceScore = typeof s.confidenceScore === "number"
     ? s.confidenceScore
-    : Math.min(95, Math.max(40, 60 + s.agreements.length * 8 - disagreements.length * 5));
+    : (() => {
+        // Multi-factor fallback when backend doesn't supply a score
+        const totalPoints = s.agreements.length + disagreements.length;
+
+        // Factor 1: agreement ratio — what share of resolved points were agreements
+        const agreementRatio = totalPoints > 0 ? s.agreements.length / totalPoints : 0.5;
+        const agreementBonus = (agreementRatio - 0.5) * 20; // –10 → +10
+
+        // Factor 2: absolute conflict count — each conflict signals genuine uncertainty
+        const conflictPenalty = Math.min(disagreements.length * 5, 20);
+
+        // Factor 3: evidence gaps — missing evidence directly limits certainty
+        const gapPenalty = Math.min(((s.evidenceGaps as unknown[])?.length ?? 0) * 4, 16);
+
+        // Factor 4: "what would change this" entries — more = less settled conclusion
+        const changePenalty = Math.min(((s.whatWouldChangeAnswer as unknown[])?.length ?? 0) * 3, 12);
+
+        // Factor 5: action plan presence — a clear plan implies the council resolved enough to act
+        const actionBonus = ((s.actionPlan as unknown[])?.length ?? 0) >= 3 ? 5 : 0;
+
+        // Factor 6: strong consensus threshold
+        const consensusBonus = s.agreements.length >= 5 ? 6 : s.agreements.length >= 3 ? 2 : 0;
+
+        const raw = 75 + agreementBonus + consensusBonus + actionBonus
+                      - conflictPenalty - gapPenalty - changePenalty;
+        return Math.round(Math.min(96, Math.max(35, raw)));
+      })();
   const confidenceLabel = typeof s.confidenceLabel === "string"
     ? s.confidenceLabel
     : confidenceScore >= 80 ? "High Confidence" : confidenceScore >= 60 ? "Medium Confidence" : "Low Confidence";

@@ -1,6 +1,34 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
 import type { Response } from "express";
 
+// ── Per-model confidence scoring ──────────────────────────────────────────────
+// Derives a 0–1 confidence score from the model's own response text and the
+// assumptions it embedded — NOT a random number.
+function computeModelConfidence(response: string, assumptions: string[]): number {
+  let score = 0.80;
+
+  // Factor 1: Response depth — longer = more thorough analysis
+  if (response.length > 1200) score += 0.04;
+  else if (response.length < 350) score -= 0.07;
+
+  // Factor 2: Assumption count — each assumption is a known unknown
+  score -= Math.min(assumptions.length * 0.035, 0.15);
+
+  // Factor 3: Hedging language — the model signalling its own uncertainty
+  const hedgeMatches = response.match(
+    /\b(uncertain|unclear|hard to (say|predict|know|assess)|difficult to (assess|determine|say)|might depend|unclear (if|whether)|hard to predict|insufficient (data|information|evidence)|not enough (data|information)|without more (context|information|data)|varies significantly)\b/gi
+  ) ?? [];
+  score -= Math.min(hedgeMatches.length * 0.03, 0.12);
+
+  // Factor 4: Confident language — the model asserting well-supported conclusions
+  const confidentMatches = response.match(
+    /\b(clearly|definitely|certainly|strongly (recommend|advise|suggest)|highly (likely|probable)|evidence (strongly|clearly) (supports|suggests)|well-established|consistently)\b/gi
+  ) ?? [];
+  score += Math.min(confidentMatches.length * 0.015, 0.06);
+
+  return Math.round(Math.max(0.42, Math.min(0.97, score)) * 100) / 100;
+}
+
 export type QueryMode =
   | "factual_verification"
   | "strategic_decision"
@@ -304,9 +332,9 @@ Produce a JSON object with this EXACT structure. The summary must be the primary
 {
   "summary": "The definitive council answer: 4-6 sentences that directly and authoritatively answer the user's question. Incorporate the cross-analysis. Address the steelman criticism. State what the council concludes and why. Make it decision-ready — a leader can act on this.",
 
-  "confidenceScore": 82,
-  "confidenceLabel": "High Confidence",
-  "confidenceExplanation": "1-2 sentence explanation of why confidence is High/Medium/Low. Reference the strength or weakness of cross-model consensus, quality of available evidence, and key assumptions.",
+  "confidenceScore": 73,
+  "confidenceLabel": "Medium Confidence",
+  "confidenceExplanation": "1-2 sentence explanation citing the specific factors that drove the score up or down — name the actual agreements, conflicts, assumption fragility, or evidence gaps that matter most.",
 
   "agreements": [
     "Specific point all or most models agreed on",
@@ -416,8 +444,14 @@ Produce a JSON object with this EXACT structure. The summary must be the primary
 
 Critical requirements:
 - summary is the COUNCIL VERDICT — authoritative, direct, decision-ready
-- confidenceScore MUST be an integer 0-100: 80-100 = High Confidence, 60-79 = Medium Confidence, 0-59 = Low Confidence
-- confidenceLabel MUST be exactly "High Confidence", "Medium Confidence", or "Low Confidence"
+- confidenceScore: Compute using this algorithm — start at 75, then adjust:
+    (a) Consensus strength: +4 per key cross-model agreement (max +16); agreements confirmed independently across models carry real weight
+    (b) Full convergence bonus: all 3 models reached the same core recommendation → +8; 2/3 converged → +3; fundamental disagreement → -6
+    (c) Conflict penalty: -7 per fundamental conflict (models used different frameworks or reached opposite conclusions); -3 per minor conflict (different emphasis, same direction)
+    (d) Assumption fragility: -5 per critical assumption that, if wrong, would flip the recommendation; -2 per secondary assumption
+    (e) Evidence gaps: -4 per major evidence gap that would materially change the answer; -1 per minor gap
+    Final score MUST be an integer in [35, 97]. NEVER round to a "nice" number (75, 80, 85) — the score must reflect the actual calculation above. Show your reasoning in confidenceExplanation.
+- confidenceLabel MUST be exactly "High Confidence" (≥80), "Medium Confidence" (60–79), or "Low Confidence" (<60)
 - Every field must be specific to this query — no generic filler
 - disagreementPoints must explain the WHY, not just state the disagreement
 - resolutionEngine must give concrete options, not vague guidance
@@ -483,8 +517,9 @@ export async function runCouncilAnalysis(
   // Await before Stage 2 so model cards show "complete" before cross-analysis starts
   await Promise.all(
     successfulResponses.map(async (r) => {
-      const confidence = Math.round((0.72 + Math.random() * 0.23) * 100) / 100;
       const assumptions = await extractAssumptions(r.response, query).catch(() => []);
+      // Confidence derived from response depth, assumption count, and linguistic signals
+      const confidence = computeModelConfidence(r.response, assumptions);
       sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions, confidence });
       await onModelDone(r.modelIndex, r.response, assumptions, confidence);
     })
@@ -774,12 +809,13 @@ export async function runFollowUpCouncil(
 
   // Background assumption extraction for successful models
   for (const r of successful) {
-    const confidence = Math.round((0.72 + Math.random() * 0.23) * 100) / 100;
     extractAssumptions(r.response, followUpQuestion)
       .then((assumptions) => {
+        const confidence = computeModelConfidence(r.response, assumptions);
         sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions, confidence });
       })
       .catch(() => {
+        const confidence = computeModelConfidence(r.response, []);
         sendEvent({ type: "model_done", modelIndex: r.modelIndex, assumptions: [], confidence });
       });
   }
