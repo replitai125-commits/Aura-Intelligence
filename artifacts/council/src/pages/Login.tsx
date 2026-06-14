@@ -35,12 +35,20 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Always redirect through the stable production domain so Supabase's
-  // *.replit.app/** wildcard matches. Dev preview URLs are two subdomain
-  // levels deep (id.sisko.replit.dev) which *.replit.dev/* does NOT match.
-  const appBase =
-    (import.meta.env.VITE_APP_URL as string | undefined)?.replace(/\/$/, "") ||
-    window.location.origin;
+  // Always redirect through a stable domain so Supabase's allowed-URL rules match.
+  // Priority:
+  //   1. VITE_APP_URL — explicitly set production/custom domain
+  //   2. VITE_REPLIT_DOMAINS — injected at build time; use first .replit.app entry (production)
+  //   3. window.location.origin — fallback (works in production, may fail in Replit dev preview)
+  const appBase = (() => {
+    const explicit = (import.meta.env.VITE_APP_URL as string | undefined)?.replace(/\/$/, "");
+    if (explicit) return explicit;
+    const replitDomains = ((import.meta.env.VITE_REPLIT_DOMAINS as string | undefined) ?? "")
+      .split(",").map(d => d.trim()).filter(Boolean);
+    const stableDomain = replitDomains.find(d => d.endsWith(".replit.app"));
+    if (stableDomain) return `https://${stableDomain}`;
+    return window.location.origin;
+  })();
   const redirectUrl = `${appBase}/auth/callback`;
 
   useEffect(() => {
