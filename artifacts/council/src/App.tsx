@@ -1,15 +1,12 @@
-import { useEffect, useRef } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
-import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
-import { useAuth, AuthContext, createAuthState } from "@/hooks/use-auth";
+import { AuthContext, createAuthState } from "@/hooks/use-auth";
 import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
-import { CreditsGateModal } from "@/components/council/CreditsGateModal";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
-import { initAnalytics, resetAnalytics, track } from "@/lib/analytics";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import History from "@/pages/History";
@@ -18,12 +15,9 @@ import Settings from "@/pages/Settings";
 import Pricing from "@/pages/Pricing";
 import BillingSuccess from "@/pages/BillingSuccess";
 import Admin from "@/pages/Admin";
-import Login from "@/pages/Login";
 import AuthCallback from "@/pages/AuthCallback";
 import { Hexagon } from "lucide-react";
 
-// Wire the Supabase access token into every API request so the server
-// can identify the user and scope data correctly.
 setAuthTokenGetter(async () => {
   const { data } = await supabase.auth.getSession();
   return data.session?.access_token ?? null;
@@ -48,51 +42,11 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
-/** Manages query cache + analytics across auth state transitions. */
-function QueryCacheClearer() {
-  const { user, loading } = useAuth();
-  const qc = useQueryClient();
-  const prevUserIdRef = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (loading) return;
-
-    const prevId = prevUserIdRef.current;
-    const nextId = user?.id ?? null;
-
-    if (prevId === undefined) {
-      // First resolved state — init analytics, record user
-      prevUserIdRef.current = nextId ?? "";
-      if (nextId) initAnalytics(nextId, user?.email);
-      return;
-    }
-
-    const prevResolved = prevId || null;
-
-    if (!nextId && prevResolved) {
-      qc.clear();
-      resetAnalytics();
-    } else if (nextId && prevResolved && nextId !== prevResolved) {
-      qc.clear();
-      initAnalytics(nextId, user?.email);
-    } else if (nextId && !prevResolved) {
-      qc.clear();
-      initAnalytics(nextId, user?.email);
-      track.loginCompleted();
-    }
-
-    prevUserIdRef.current = nextId ?? "";
-  }, [user?.id, loading, qc]);
-
-  return null;
-}
-
 function CreditsProvider({ children }: { children: React.ReactNode }) {
   const credits = createCreditsState();
   return (
     <CreditsContext.Provider value={credits}>
       {children}
-      <CreditsGateModal />
     </CreditsContext.Provider>
   );
 }
@@ -110,36 +64,18 @@ function LoadingScreen() {
   );
 }
 
-function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return <LoadingScreen />;
-  if (!user) return <Login />;
-  return <>{children}</>;
-}
-
 function Router() {
   return (
     <Switch>
-      {/* Public — OAuth callback must be outside AuthGuard */}
       <Route path="/auth/callback" component={AuthCallback} />
-
-      {/* Protected */}
-      <Route>
-        <AuthGuard>
-          <CreditsProvider>
-            <Switch>
-              <Route path="/" component={Home} />
-              <Route path="/history" component={History} />
-              <Route path="/settings" component={Settings} />
-              <Route path="/pricing" component={Pricing} />
-              <Route path="/billing/success" component={BillingSuccess} />
-              <Route path="/admin" component={Admin} />
-              <Route path="/session/:id" component={Session} />
-              <Route component={NotFound} />
-            </Switch>
-          </CreditsProvider>
-        </AuthGuard>
-      </Route>
+      <Route path="/" component={Home} />
+      <Route path="/history" component={History} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/pricing" component={Pricing} />
+      <Route path="/billing/success" component={BillingSuccess} />
+      <Route path="/admin" component={Admin} />
+      <Route path="/session/:id" component={Session} />
+      <Route component={NotFound} />
     </Switch>
   );
 }
@@ -150,11 +86,12 @@ function App() {
       <TooltipProvider>
         <ThemeProvider>
           <AuthProvider>
-            <QueryCacheClearer />
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-            <Toaster position="top-center" richColors />
+            <CreditsProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <Router />
+              </WouterRouter>
+              <Toaster position="top-center" richColors />
+            </CreditsProvider>
           </AuthProvider>
         </ThemeProvider>
       </TooltipProvider>

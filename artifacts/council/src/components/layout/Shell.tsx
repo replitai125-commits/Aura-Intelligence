@@ -1,83 +1,15 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
 import { useTheme } from "@/hooks/use-theme";
-import { useAuth } from "@/hooks/use-auth";
-import { useCredits } from "@/hooks/use-credits";
 import { useListCouncilSessions } from "@workspace/api-client-react";
 import {
-  Hexagon, Plus, History, Settings, CreditCard,
-  Zap, LogOut, Menu, X, ChevronRight, User,
+  Hexagon, Plus, History, Settings, Menu, X, ChevronRight,
   LayoutDashboard, Brain, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
-
-function CreditsPill({ credits, unavailable }: { credits: number | null; unavailable: boolean }) {
-  const [, setLocation] = useLocation();
-  if (credits === null || unavailable) return null;
-  const color =
-    credits > 10 ? "text-success border-success/30 bg-success/10"
-    : credits >= 3 ? "text-warning border-warning/30 bg-warning/10"
-    : "text-destructive border-destructive/30 bg-destructive/10";
-  return (
-    <button
-      onClick={() => setLocation("/pricing")}
-      className={cn(
-        "flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium w-full justify-center transition-opacity hover:opacity-80",
-        color
-      )}
-      title="View plans"
-    >
-      <Zap className="h-3 w-3" />
-      {credits} credit{credits !== 1 ? "s" : ""} remaining
-    </button>
-  );
-}
-
-function ProfileDropdown({ onClose }: { onClose: () => void }) {
-  const { user, signOut } = useAuth();
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handle(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    }
-    document.addEventListener("mousedown", handle);
-    return () => document.removeEventListener("mousedown", handle);
-  }, [onClose]);
-
-  const name = (user?.user_metadata?.full_name as string) || user?.email || "User";
-  const email = user?.email ?? "";
-  const initials = name[0]?.toUpperCase() ?? "U";
-
-  return (
-    <div
-      ref={ref}
-      className="absolute bottom-full left-2 right-2 mb-2 bg-card border border-border rounded-xl shadow-xl p-3 space-y-3 z-50"
-    >
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center text-sm font-bold text-primary shrink-0">
-          {user?.user_metadata?.avatar_url ? (
-            <img src={user.user_metadata.avatar_url as string} className="w-full h-full rounded-full object-cover" alt="" />
-          ) : initials}
-        </div>
-        <div className="min-w-0">
-          <div className="text-sm font-medium text-foreground truncate">{name}</div>
-          <div className="text-xs text-muted-foreground truncate">{email}</div>
-        </div>
-      </div>
-      <button
-        onClick={async () => { onClose(); await signOut(); }}
-        className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-      >
-        <LogOut className="h-4 w-4" />
-        Sign out
-      </button>
-    </div>
-  );
-}
 
 function NavItem({
   icon: Icon, label, isActive, onClick, badge,
@@ -109,11 +41,8 @@ function NavItem({
 export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { resolvedTheme: _resolvedTheme } = useTheme();
-  const { user } = useAuth();
-  const { credits, creditsUnavailable } = useCredits();
   const { data: sessions } = useListCouncilSessions();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
 
   const recentSessions = sessions?.slice(0, 5) ?? [];
 
@@ -124,13 +53,6 @@ export function Shell({ children }: { children: ReactNode }) {
         label="Dashboard"
         isActive={location === "/"}
         onClick={() => { setLocation("/"); setMobileOpen(false); }}
-      />
-      <NavItem
-        icon={Brain}
-        label="Decision Memory"
-        isActive={location === "/history"}
-        onClick={() => { setLocation("/history"); setMobileOpen(false); }}
-        badge="Pro"
       />
       <NavItem
         icon={History}
@@ -234,46 +156,6 @@ export function Shell({ children }: { children: ReactNode }) {
             })}
           </div>
         )}
-      </div>
-
-      {/* Bottom */}
-      <div className="px-3 pb-4 pt-3 border-t border-border/60 space-y-3">
-        <CreditsPill credits={credits} unavailable={creditsUnavailable} />
-
-        <div className="flex items-center justify-between relative">
-          <div className="relative">
-            {profileOpen && <ProfileDropdown onClose={() => setProfileOpen(false)} />}
-            <button
-              onClick={() => setProfileOpen(v => !v)}
-              className={cn(
-                "flex items-center justify-center w-8 h-8 rounded-lg transition-colors",
-                profileOpen
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              )}
-              title="Profile"
-            >
-              {user?.user_metadata?.avatar_url ? (
-                <img src={user.user_metadata.avatar_url as string} className="w-6 h-6 rounded-full object-cover" alt="" />
-              ) : (
-                <User className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-
-          <button
-            onClick={() => { setLocation("/pricing"); setMobileOpen(false); }}
-            className={cn(
-              "flex items-center justify-center w-8 h-8 rounded-lg transition-colors",
-              location === "/pricing"
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-            )}
-            title="Upgrade"
-          >
-            <CreditCard className="h-4 w-4" />
-          </button>
-        </div>
       </div>
     </div>
   );
