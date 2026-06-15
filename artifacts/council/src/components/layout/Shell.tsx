@@ -1,15 +1,60 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/lib/supabase";
 import { useListCouncilSessions } from "@workspace/api-client-react";
 import {
   Hexagon, Plus, History, Settings, Menu, X, ChevronRight,
-  LayoutDashboard, Brain, Sparkles
+  LayoutDashboard, Sparkles, LogOut, User, Chrome,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
+
+function ProfileDropdown({ onClose }: { onClose: () => void }) {
+  const { user, signOut } = useAuth();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [onClose]);
+
+  const name = (user?.user_metadata?.full_name as string) || user?.email || "User";
+  const email = user?.email ?? "";
+  const initials = name[0]?.toUpperCase() ?? "U";
+
+  return (
+    <div
+      ref={ref}
+      className="absolute bottom-full left-0 right-0 mb-2 bg-card border border-border rounded-xl shadow-xl p-3 space-y-3 z-50"
+    >
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center text-sm font-bold text-primary shrink-0 overflow-hidden">
+          {user?.user_metadata?.avatar_url ? (
+            <img src={user.user_metadata.avatar_url as string} className="w-full h-full rounded-full object-cover" alt="" />
+          ) : initials}
+        </div>
+        <div className="min-w-0">
+          <div className="text-sm font-medium text-foreground truncate">{name}</div>
+          <div className="text-xs text-muted-foreground truncate">{email}</div>
+        </div>
+      </div>
+      <button
+        onClick={async () => { onClose(); await signOut(); }}
+        className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+      >
+        <LogOut className="h-4 w-4" />
+        Sign out
+      </button>
+    </div>
+  );
+}
 
 function NavItem({
   icon: Icon, label, isActive, onClick, badge,
@@ -41,10 +86,23 @@ function NavItem({
 export function Shell({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { resolvedTheme: _resolvedTheme } = useTheme();
+  const { user } = useAuth();
   const { data: sessions } = useListCouncilSessions();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   const recentSessions = sessions?.slice(0, 5) ?? [];
+
+  const handleGoogleSignIn = async () => {
+    setSigningIn(true);
+    const redirectTo = `${window.location.origin}/auth/callback`;
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo },
+    });
+    setSigningIn(false);
+  };
 
   const nav = (
     <nav className="px-3 py-2 space-y-0.5">
@@ -67,6 +125,49 @@ export function Shell({ children }: { children: ReactNode }) {
         onClick={() => { setLocation("/settings"); setMobileOpen(false); }}
       />
     </nav>
+  );
+
+  const bottomSection = user ? (
+    <div className="px-3 pb-4 pt-3 border-t border-border/60">
+      <div className="relative">
+        {profileOpen && <ProfileDropdown onClose={() => setProfileOpen(false)} />}
+        <button
+          onClick={() => setProfileOpen(v => !v)}
+          className={cn(
+            "flex items-center gap-2.5 w-full px-3 py-2 rounded-lg transition-colors text-left",
+            profileOpen
+              ? "bg-primary/10 text-primary"
+              : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+          )}
+        >
+          <div className="w-6 h-6 rounded-full bg-primary/15 border border-primary/25 flex items-center justify-center shrink-0 overflow-hidden">
+            {user.user_metadata?.avatar_url ? (
+              <img src={user.user_metadata.avatar_url as string} className="w-full h-full rounded-full object-cover" alt="" />
+            ) : (
+              <User className="h-3.5 w-3.5 text-primary" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium truncate">
+              {(user.user_metadata?.full_name as string) || user.email || "User"}
+            </div>
+          </div>
+        </button>
+      </div>
+    </div>
+  ) : (
+    <div className="px-3 pb-4 pt-3 border-t border-border/60">
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full gap-2 text-xs"
+        onClick={handleGoogleSignIn}
+        disabled={signingIn}
+      >
+        <Chrome className="h-3.5 w-3.5" />
+        {signingIn ? "Redirecting…" : "Sign in with Google"}
+      </Button>
+    </div>
   );
 
   const sidebarContent = (
@@ -157,6 +258,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+
+      {/* Bottom auth section */}
+      {bottomSection}
     </div>
   );
 
