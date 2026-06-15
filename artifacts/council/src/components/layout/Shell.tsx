@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
+import { toast } from "sonner";
 
 function ProfileDropdown({ onClose }: { onClose: () => void }) {
   const { user, signOut } = useAuth();
@@ -97,10 +98,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
     const redirectTo = `${window.location.origin}/auth/callback`;
-    await supabase.auth.signInWithOAuth({
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: { redirectTo, skipBrowserRedirect: true },
     });
+    if (error) {
+      toast.error(error.message);
+      setSigningIn(false);
+      return;
+    }
+    if (data?.url) {
+      window.open(data.url, "_blank");
+    }
     setSigningIn(false);
   };
 
