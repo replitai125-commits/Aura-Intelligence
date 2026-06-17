@@ -97,18 +97,24 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
+    // Open the tab immediately while the click gesture is still active.
+    // Browsers block window.open called after an await (gesture context is lost).
+    const tab = window.open("about:blank", "_blank");
     const redirectTo = `${window.location.origin}/auth/callback`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo, skipBrowserRedirect: true },
     });
     if (error) {
+      tab?.close();
       toast.error(error.message);
       setSigningIn(false);
       return;
     }
-    if (data?.url) {
-      window.open(data.url, "_blank");
+    if (data?.url && tab) {
+      tab.location.href = data.url;
+    } else if (data?.url) {
+      window.location.href = data.url;
     }
     setSigningIn(false);
   };
