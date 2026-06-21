@@ -1,0 +1,30 @@
+# Fix File/Image Attachment UI in "Generate Decision" Input
+
+## Current Problem
+When a user attaches a file or image, it currently renders inline inside/overlapping the text input area — showing filename and file size, cramped against the "Run" and "Shift+Enter" controls. It looks broken and unprofessional.
+
+## Desired Behavior (Reference: clean chip/thumbnail row, like ChatGPT/Claude attachment UI)
+
+### 1. Layout
+- Attached files/images must NOT render inside the text input or overlap with it.
+- Instead, render them as a **separate horizontal row of small thumbnail chips directly above the text input**, in their own dedicated container — visually separated from where the user types.
+- The text input area itself should remain clean and only contain the user's typed text (e.g. placeholder "Should I raise funding or stay bootstrapped?").
+
+### 2. Each Attachment Chip
+- Small square/rounded-square thumbnail (roughly 40-48px), showing:
+  - For images: an actual image preview/thumbnail.
+  - For PDF/DOCX: a generic file-type icon (no need for a literal preview).
+- A small circular "X" remove button overlapping the **top-right corner** of each thumbnail, so the user can remove that specific attachment without affecting others.
+- **Do NOT show filename text or file size anywhere on or near the chip.** Keep it purely visual — icon/thumbnail + remove button, nothing else.
+- Multiple attachments should sit side-by-side in a row, wrapping to a new line if there isn't enough horizontal space, similar to how multiple image thumbnails stack in modern chat UIs.
+
+### 3. Interaction
+- Clicking the "X" on a chip removes only that attachment from the pending list — other attachments and any typed text should remain untouched.
+- If all attachments are removed, the row of chips should disappear entirely, leaving just the clean text input.
+
+### 4. Don't Touch
+- Do not change the underlying upload/extraction logic (PDF/DOCX/image parsing, credit deduction, auth gating) — this is a pure UI/layout fix for how pending attachments are displayed before the user hits "Run".
+
+## Technical Notes
+- This is a frontend component fix — likely the component that renders the input area together with its attachment state needs the attachment-chip row split out from the textarea/input wrapper.
+- Test with multiple files attached at once (e.g. 3-4 images + a PDF) to confirm the row wraps cleanly and each "X" only removes its own item.

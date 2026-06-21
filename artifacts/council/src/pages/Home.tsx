@@ -102,44 +102,57 @@ export default function Home() {
   const createSession = useCreateCouncilSession();
   const { credits, showGateModal } = useCredits();
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [authGateOpen, setAuthGateOpen] = useState(false);
   const [extractingDocument, setExtractingDocument] = useState(false);
 
-  async function extractAndSubmit(q: string, file: File | null) {
+  const COMBINED_MAX_CHARS = 20_000;
+
+  async function extractAndSubmit(q: string, filesToExtract: File[]) {
     let documentName: string | undefined;
     let documentContext: string | undefined;
-    if (file) {
+
+    if (filesToExtract.length > 0) {
       setExtractingDocument(true);
       try {
         const { data: { session: authSession } } = await supabase.auth.getSession();
         const token = authSession?.access_token;
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/council/extract-document", {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          body: formData,
-        });
-        if (!res.ok) {
-          const err: { error?: string } = await res.json().catch(() => ({}));
-          toast.error(err.error ?? "Couldn't read this file — try a different format.");
-          setExtractingDocument(false);
-          return;
+
+        const results: { filename: string; text: string }[] = [];
+        for (const file of filesToExtract) {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/api/council/extract-document", {
+            method: "POST",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            body: formData,
+          });
+          if (!res.ok) {
+            const err: { error?: string } = await res.json().catch(() => ({}));
+            toast.error(err.error ?? `Couldn't read "${file.name}" — try a different format.`);
+            setExtractingDocument(false);
+            return;
+          }
+          const data = await res.json() as { extractedText: string; filename: string; truncated: boolean };
+          results.push({ filename: data.filename, text: data.extractedText });
         }
-        const data = await res.json() as { extractedText: string; filename: string; truncated: boolean };
-        documentName = data.filename;
-        documentContext = data.extractedText;
-        if (data.truncated) {
-          toast.info("Document was truncated to 20,000 characters for analysis.");
-        }
+
+        documentName = results.map(r => r.filename).join(", ");
+        const combined = results.length === 1
+          ? results[0].text
+          : results.map(r => `[${r.filename}]\n${r.text}`).join("\n\n---\n\n");
+
+        const wasTruncated = combined.length > COMBINED_MAX_CHARS;
+        documentContext = wasTruncated ? combined.slice(0, COMBINED_MAX_CHARS) : combined;
+        if (wasTruncated) toast.info("Combined document content was truncated to 20,000 characters.");
       } catch {
-        toast.error("Couldn't read this file — check it isn't corrupted.");
+        toast.error("Couldn't read one of the files — check they aren't corrupted.");
         setExtractingDocument(false);
         return;
       }
       setExtractingDocument(false);
     }
+
     track.councilStarted({ queryLength: q.length });
     createSession.mutate(
       { data: { query: q, ...(documentName ? { documentName } : {}), ...(documentContext ? { documentContext } : {}) } },
@@ -151,22 +164,22 @@ export default function Home() {
   useEffect(() => {
     if (!user?.id || !pendingQuery) return;
     const q = pendingQuery;
-    const f = pendingFile;
+    const fs = pendingFiles;
     setPendingQuery(null);
-    setPendingFile(null);
+    setPendingFiles([]);
     setAuthGateOpen(false);
-    void extractAndSubmit(q, f);
+    void extractAndSubmit(q, fs);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleQuerySubmit = (query: string, file?: File) => {
+  const handleQuerySubmit = (query: string, files: File[]) => {
     if (!user) {
       setPendingQuery(query);
-      setPendingFile(file ?? null);
+      setPendingFiles(files);
       setAuthGateOpen(true);
       return;
     }
     if (credits !== null && credits <= 0) { showGateModal(); return; }
-    void extractAndSubmit(query, file ?? null);
+    void extractAndSubmit(query, files);
   };
 
   const handleTemplateClick = (query: string, templateName?: string) => {

@@ -28,19 +28,55 @@ const ACCEPTED_TYPES = [
 ];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+// ── Attachment chip ────────────────────────────────────────────────────────
+
+interface FileChipProps {
+  file: File;
+  onRemove: () => void;
 }
 
+function FileChip({ file, onRemove }: FileChipProps) {
+  const isImage = file.type.startsWith("image/");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isImage) return;
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, isImage]);
+
+  return (
+    <div className="relative w-12 h-12 rounded-lg overflow-visible shrink-0">
+      <div className="w-full h-full rounded-lg overflow-hidden border border-border/60 bg-muted/50">
+        {isImage && previewUrl ? (
+          <img src={previewUrl} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-muted/60">
+            <FileText className="h-5 w-5 text-muted-foreground" />
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        className="absolute -top-1.5 -right-1.5 w-4.5 h-4.5 rounded-full bg-foreground text-background flex items-center justify-center shadow-md hover:bg-foreground/80 transition-colors z-10"
+        style={{ width: 18, height: 18 }}
+      >
+        <X style={{ width: 10, height: 10 }} />
+      </button>
+    </div>
+  );
+}
+
+// ── QueryInput ─────────────────────────────────────────────────────────────
+
 interface QueryInputProps {
-  onSubmit: (query: string, file?: File) => void;
+  onSubmit: (query: string, files: File[]) => void;
   isLoading?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
   initialValue?: string;
-  fileError?: string | null;
-  onFileErrorClear?: () => void;
 }
 
 export function QueryInput({
@@ -49,14 +85,12 @@ export function QueryInput({
   placeholder,
   autoFocus,
   initialValue,
-  fileError,
-  onFileErrorClear,
 }: QueryInputProps) {
   const [query, setQuery] = useState(initialValue ?? "");
   const [isFocused, setIsFocused] = useState(false);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
-  const [file, setFile] = useState<File | null>(null);
-  const [localFileError, setLocalFileError] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -89,32 +123,34 @@ export function QueryInput({
     }
   }, [autoFocus]);
 
-  const validateAndSetFile = (f: File) => {
-    setLocalFileError(null);
-    onFileErrorClear?.();
-    const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-    const validExt = ["pdf", "docx", "png", "jpg", "jpeg"].includes(ext);
-    if (!ACCEPTED_TYPES.includes(f.type) && !validExt) {
-      setLocalFileError("Unsupported file type. Upload a PDF, DOCX, PNG, or JPG.");
-      return;
+  const validateAndAdd = (incoming: FileList | File[]) => {
+    setFileError(null);
+    const arr = Array.from(incoming);
+    const valid: File[] = [];
+    for (const f of arr) {
+      const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+      const okType = ACCEPTED_TYPES.includes(f.type) || ["pdf", "docx", "png", "jpg", "jpeg"].includes(ext);
+      if (!okType) {
+        setFileError("Unsupported file type. Upload PDF, DOCX, PNG, or JPG.");
+        continue;
+      }
+      if (f.size > MAX_FILE_SIZE) {
+        setFileError(`"${f.name}" exceeds the 10 MB limit.`);
+        continue;
+      }
+      valid.push(f);
     }
-    if (f.size > MAX_FILE_SIZE) {
-      setLocalFileError("File too large — maximum is 10 MB.");
-      return;
-    }
-    setFile(f);
+    if (valid.length > 0) setFiles(prev => [...prev, ...valid]);
+  };
+
+  const removeFile = (index: number) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+    if (files.length <= 1) setFileError(null);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (f) validateAndSetFile(f);
+    if (e.target.files?.length) validateAndAdd(e.target.files);
     e.target.value = "";
-  };
-
-  const removeFile = () => {
-    setFile(null);
-    setLocalFileError(null);
-    onFileErrorClear?.();
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -123,21 +159,18 @@ export function QueryInput({
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      setIsDragging(false);
-    }
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsDragging(false);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const f = e.dataTransfer.files[0];
-    if (f) validateAndSetFile(f);
+    if (e.dataTransfer.files.length) validateAndAdd(e.dataTransfer.files);
   };
 
   const handleSubmit = () => {
     if (query.trim() && !isLoading) {
-      onSubmit(query.trim(), file ?? undefined);
+      onSubmit(query.trim(), files);
     }
   };
 
@@ -148,11 +181,20 @@ export function QueryInput({
     }
   };
 
-  const displayError = localFileError ?? fileError ?? null;
   const charCount = query.length;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
+      {/* ── Attachment chips row (above the card) ── */}
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-1 pb-1">
+          {files.map((f, i) => (
+            <FileChip key={`${f.name}-${f.size}-${i}`} file={f} onRemove={() => removeFile(i)} />
+          ))}
+        </div>
+      )}
+
+      {/* ── Input card ── */}
       <motion.div
         animate={{ y: isFocused ? -1 : 0 }}
         transition={{ duration: 0.15 }}
@@ -175,7 +217,7 @@ export function QueryInput({
             <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
               <div className="flex items-center gap-2 text-primary text-sm font-medium">
                 <Paperclip className="h-4 w-4" />
-                Drop file here
+                Drop files here
               </div>
             </div>
           )}
@@ -191,36 +233,21 @@ export function QueryInput({
             rows={3}
             className={cn(
               "w-full bg-transparent px-5 pt-5 pb-14 text-base outline-none resize-none placeholder:text-muted-foreground/50 text-foreground leading-relaxed",
-              isDragging && "opacity-30"
+              isDragging && "opacity-20"
             )}
             disabled={isLoading}
           />
 
-          {/* Attached file chip */}
-          {file && (
-            <div className="mx-4 mb-1 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/8 border border-primary/20">
-              <FileText className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span className="text-xs font-medium text-foreground truncate flex-1">{file.name}</span>
-              <span className="text-xs text-muted-foreground shrink-0">{formatFileSize(file.size)}</span>
-              <button
-                type="button"
-                onClick={removeFile}
-                className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-
+          {/* ── Toolbar ── */}
           <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between px-4 py-3 border-t border-border/40 bg-muted/20">
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <button
                 type="button"
-                title="Attach document (PDF, DOCX, or image)"
+                title="Attach documents (PDF, DOCX, or images)"
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
                   "flex items-center gap-1 px-1.5 py-1 rounded-md transition-colors",
-                  file
+                  files.length > 0
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                 )}
@@ -231,6 +258,7 @@ export function QueryInput({
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.docx,.png,.jpg,.jpeg"
+                multiple
                 className="hidden"
                 onChange={handleFileChange}
               />
@@ -239,9 +267,7 @@ export function QueryInput({
                 <span className="hidden sm:inline">3 models · parallel analysis</span>
                 <span className="sm:hidden">3 models</span>
               </span>
-              {charCount > 0 && (
-                <span className="font-mono">{charCount}</span>
-              )}
+              {charCount > 0 && <span className="font-mono">{charCount}</span>}
             </div>
 
             <div className="flex items-center gap-2">
@@ -268,17 +294,17 @@ export function QueryInput({
         </div>
 
         {/* File error */}
-        {displayError && (
+        {fileError && (
           <div className="mt-1.5 px-1 flex items-center gap-1.5 text-xs text-destructive">
             <X className="h-3 w-3 shrink-0" />
-            {displayError}
+            {fileError}
           </div>
         )}
 
-        {/* Drag hint */}
-        {!file && !query && !isFocused && (
-          <div className="mt-1 px-1 text-[11px] text-muted-foreground/60 text-center">
-            Drag & drop a PDF, DOCX, or image to attach a reference document
+        {/* Drag hint (when empty + not focused) */}
+        {files.length === 0 && !query && !isFocused && (
+          <div className="mt-1 px-1 text-[11px] text-muted-foreground/50 text-center">
+            Drag & drop PDF, DOCX, or images to attach reference documents
           </div>
         )}
 
