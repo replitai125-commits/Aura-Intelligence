@@ -140,6 +140,7 @@ export default function Home() {
   const showPricingCta = credits !== null && credits === 0;
 
   return (
+    <>
     <Shell>
       <div className="max-w-4xl mx-auto space-y-14 pb-20">
 
