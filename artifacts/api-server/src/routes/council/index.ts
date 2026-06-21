@@ -191,6 +191,11 @@ router.post("/council/sessions", createSessionRateLimit, async (req, res): Promi
   }
 
   const userId = extractUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required to create a council session." });
+    return;
+  }
+
   const mode = parsed.data.mode ?? classifyQuery(rawQuery);
 
   const [session] = await db

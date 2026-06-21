@@ -1,0 +1,44 @@
+# Implement Auth Gating + Credit System for Aura Intelligence
+
+## Current Problem
+The signup/login button exists in a corner of the UI, but it's not enforced. Any user — logged in or not — can use the "generate decision" feature without authenticating. We need to gate this feature behind authentication and add a credit-based usage system.
+
+## Requirements
+
+### 1. Public Dashboard Access (No Login Required)
+- Users can land on the dashboard and browse/view it without logging in.
+- The "Generate Decision" feature remains visible but is gated.
+
+### 2. Auth Gate on "Generate Decision"
+- When ANY unauthenticated user clicks "Generate Decision" (or any AI-generation trigger), intercept the click BEFORE the API call fires.
+- Show a signup/login modal with two options: "Continue with Google" and "Continue with Email" (use existing Supabase Auth setup — do not create a new auth system).
+- Only after successful login should the original action proceed automatically (don't make the user click "Generate" twice — resume the intended action post-login).
+
+### 3. Credit System
+- Add a `credits` column (integer, default `3`) to the `profiles` (or `users`) table in Supabase, tied to `auth.users.id` via foreign key.
+- On first signup (new user, first row insert), set `credits = 3`. Use a Supabase trigger or function on `auth.users` insert — NOT client-side logic — so it can't be bypassed or duplicated.
+- Each time "Generate Decision" succeeds, decrement `credits` by 1 server-side (in the API route or Supabase Edge Function — not in frontend JS, to prevent tampering).
+- Before allowing generation, check `credits > 0` server-side. If `credits <= 0`, block the request and return a specific error/status the frontend can detect (e.g. `403` with `{ error: "NO_CREDITS" }`).
+
+### 4. Returning User Behavior (Important)
+- If an existing user logs out and logs back in (or logs in from a new device/session), their credit balance MUST persist exactly as it was — pulled fresh from the `profiles` table, not reset.
+- Do NOT reset credits on login. Only the first-ever signup sets credits to 3.
+- Also persist their generation history (see #5) — it should reappear exactly as before regardless of which device/session they log in from.
+
+### 5. Generation History (Professional SaaS Standard)
+- Create a `generations` table: `id`, `user_id` (FK to auth.users), `created_at`, `input_summary` or relevant fields, `result` (or reference to result).
+- Every successful generation gets logged here, tied to that user's `user_id`.
+- On the dashboard, show a "History" section/tab for logged-in users listing their past generations in reverse chronological order, similar to how ChatGPT/Notion/Linear show history — clean list, timestamp, clickable to revisit/view that generation's result.
+- This history must be private per-user (use Supabase Row Level Security — RLS policies — so users can only `SELECT` their own rows in `generations` and `profiles`).
+
+### 6. Out-of-Credits Flow
+- When a logged-in user has `credits = 0` and tries to generate, show an "Upgrade your plan" modal/popup instead of the auth modal.
+- This should clearly state they've used all free credits and link to a pricing/upgrade section (placeholder is fine if pricing tiers aren't built yet — just make the hook/trigger correct so it's easy to wire up later).
+
+## Technical Notes
+- Use the existing Supabase project (already connected) — do not create new auth providers or duplicate logic.
+- All credit checks and decrements MUST happen server-side (API route / Edge Function), never trust the frontend for this — otherwise users can bypass it via devtools.
+- Enable Row Level Security on `profiles` and `generations` tables with policies so users only access their own data.
+- Test the full flow: new user signup → 3 credits → generate 3 times → 4th attempt blocked → upgrade modal shown → log out → log back in → credits still 0, history still intact.
+
+Please implement this step by step and let me know once each part (auth gate, credit system, history, upgrade flow) is working before moving to the next.

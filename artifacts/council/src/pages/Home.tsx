@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { AuthGateModal } from "@/components/council/AuthGateModal";
 import { useLocation } from "wouter";
 import { Shell } from "@/components/layout/Shell";
 import { QueryInput } from "@/components/council/QueryInput";
@@ -98,8 +99,28 @@ export default function Home() {
   });
   const createSession = useCreateCouncilSession();
   const { credits, showGateModal } = useCredits();
+  const [pendingQuery, setPendingQuery] = useState<string | null>(null);
+  const [authGateOpen, setAuthGateOpen] = useState(false);
+
+  // Auto-submit stored query after the user signs in
+  useEffect(() => {
+    if (!user?.id || !pendingQuery) return;
+    const q = pendingQuery;
+    setPendingQuery(null);
+    setAuthGateOpen(false);
+    track.councilStarted({ queryLength: q.length });
+    createSession.mutate(
+      { data: { query: q } },
+      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
+    );
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleQuerySubmit = (query: string) => {
+    if (!user) {
+      setPendingQuery(query);
+      setAuthGateOpen(true);
+      return;
+    }
     if (credits !== null && credits <= 0) { showGateModal(); return; }
     track.councilStarted({ queryLength: query.length });
     createSession.mutate(
@@ -552,5 +573,11 @@ export default function Home() {
 
       </div>
     </Shell>
+    <AuthGateModal
+      open={authGateOpen}
+      onClose={() => setAuthGateOpen(false)}
+      pendingQuery={pendingQuery}
+    />
+    </>
   );
 }

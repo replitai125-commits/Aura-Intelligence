@@ -17,6 +17,7 @@ import BillingSuccess from "@/pages/BillingSuccess";
 import Admin from "@/pages/Admin";
 import AuthCallback from "@/pages/AuthCallback";
 import { Hexagon } from "lucide-react";
+import { CreditsGateModal } from "@/components/council/CreditsGateModal";
 
 setAuthTokenGetter(async () => {
   const { data } = await supabase.auth.getSession();
@@ -47,6 +48,7 @@ function CreditsProvider({ children }: { children: React.ReactNode }) {
   return (
     <CreditsContext.Provider value={credits}>
       {children}
+      <CreditsGateModal />
     </CreditsContext.Provider>
   );
 }
