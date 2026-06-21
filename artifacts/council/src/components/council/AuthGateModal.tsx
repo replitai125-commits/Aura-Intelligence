@@ -31,7 +31,9 @@ export function AuthGateModal({ open, onClose, pendingQuery }: AuthGateModalProp
   const handleGoogle = async () => {
     setGoogleLoading(true);
     const tab = window.open("about:blank", "_blank");
-    const redirectTo = `${window.location.origin}/auth/callback`;
+    // Build redirect URL that accounts for the app's base path in any deployment
+    const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
+    const redirectTo = `${window.location.origin}${base}/auth/callback`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo, skipBrowserRedirect: true },

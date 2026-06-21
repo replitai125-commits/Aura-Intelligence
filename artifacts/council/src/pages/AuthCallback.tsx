@@ -5,11 +5,16 @@ import { Hexagon } from "lucide-react";
 
 export default function AuthCallback() {
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { loading } = useAuth();
 
   useEffect(() => {
-    if (user) setLocation("/");
-  }, [user, setLocation]);
+    // Redirect to home once auth state has settled — whether sign-in
+    // succeeded or not. Waiting only for `user` caused the spinner to
+    // hang forever when getSession() resolved null before the hash was parsed.
+    if (!loading) {
+      setLocation("/");
+    }
+  }, [loading, setLocation]);
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center font-sans">

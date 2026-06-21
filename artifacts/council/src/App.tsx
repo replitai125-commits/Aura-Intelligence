@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
-import { AuthContext, createAuthState } from "@/hooks/use-auth";
+import { AuthContext, createAuthState, useAuth } from "@/hooks/use-auth";
 import { CreditsContext, createCreditsState } from "@/hooks/use-credits";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
@@ -67,6 +67,23 @@ function LoadingScreen() {
 }
 
 function Router() {
+  const { loading } = useAuth();
+
+  // When the URL hash contains OAuth tokens, Supabase is actively exchanging
+  // them for a session. Show a loading screen instead of flashing the
+  // unauthenticated home page while detectSessionInUrl does its work.
+  // This handles the case where Supabase redirects to the root URL (/) with
+  // #access_token=... rather than to the /auth/callback route.
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  const isOAuthRedirect =
+    hash.includes("access_token=") ||
+    hash.includes("error_description=") ||
+    hash.includes("error=access_denied");
+
+  if (loading && isOAuthRedirect) {
+    return <LoadingScreen />;
+  }
+
   return (
     <Switch>
       <Route path="/auth/callback" component={AuthCallback} />
