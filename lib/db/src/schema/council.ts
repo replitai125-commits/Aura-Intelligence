@@ -11,6 +11,8 @@ export const councilSessionsTable = pgTable(
     mode: text("mode").notNull().default("strategic_decision"),
     status: text("status").notNull().default("pending"),
     outcomeStatus: text("outcome_status").notNull().default("pending"),
+    documentName: text("document_name"),
+    documentContext: text("document_context"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

@@ -87,6 +87,10 @@ export interface CouncilSessionInput {
   query: string;
   /** @nullable */
   mode?: CouncilSessionInputMode;
+  /** Original filename of an attached document */
+  documentName?: string;
+  /** Extracted text content from the attached document */
+  documentContext?: string;
 }
 
 /**

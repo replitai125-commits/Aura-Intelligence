@@ -293,6 +293,12 @@ components:
         mode:
           type: ["string", "null"]
           enum: [factual_verification, strategic_decision, creative_ideation, trade_off_analysis, planning_execution, null]
+        documentName:
+          type: string
+          description: Original filename of an attached document
+        documentContext:
+          type: string
+          description: Extracted text content from the attached document
       required:
         - query
 

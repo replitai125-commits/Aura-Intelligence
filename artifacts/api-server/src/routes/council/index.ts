@@ -2,6 +2,11 @@ import { Router, type IRouter, type Request } from "express";
 import { db, councilSessionsTable, modelResponsesTable, councilSynthesesTable } from "@workspace/db";
 import { eq, desc, sql, and } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
+import multer from "multer";
+// Use lib/pdf-parse.js directly to avoid the test-file read that index.js triggers on import
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pdfParse = require("pdf-parse/lib/pdf-parse") as (buf: Buffer) => Promise<{ text: string }>;
+import mammoth from "mammoth";
 import {
   GetCouncilSessionParams,
   DeleteCouncilSessionParams,
@@ -17,9 +22,11 @@ import {
   runCouncilAnalysis, runFollowUp, runFollowUpCouncil, classifyQuery,
   type QueryMode, type FollowUpMessage, type PreviousFollowUpRound
 } from "../../lib/council-ai";
+import { openai } from "@workspace/integrations-openai-ai-server";
 import { MODELS_META } from "../../lib/council-models-meta";
 
 const MAX_QUERY_LENGTH = 2000;
+const DOCUMENT_MAX_CHARS = 20_000;
 
 /** Strip null bytes and leading/trailing whitespace from user-supplied text. */
 function sanitizeQuery(raw: string): string {
@@ -27,6 +34,22 @@ function sanitizeQuery(raw: string): string {
 }
 
 const router: IRouter = Router();
+
+const documentUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "image/png",
+      "image/jpeg",
+    ].includes(file.mimetype);
+    ok
+      ? cb(null, true)
+      : cb(new Error("Unsupported file type. Upload a PDF, DOCX, PNG, or JPG."));
+  },
+});
 
 /** Tight rate limit on the expensive analyze endpoint: 8 councils/min per IP. */
 const analyzeRateLimit = rateLimit({
@@ -163,6 +186,93 @@ async function checkAndDeductCredit(
   }
 }
 
+router.post(
+  "/council/extract-document",
+  documentUpload.single("file"),
+  async (req, res): Promise<void> => {
+    const userId = extractUserId(req);
+    if (!userId) {
+      res.status(401).json({ error: "Authentication required." });
+      return;
+    }
+
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "No file provided." });
+      return;
+    }
+
+    let extractedText = "";
+
+    try {
+      if (file.mimetype === "application/pdf") {
+        const data = await pdfParse(file.buffer);
+        extractedText = data.text?.trim() ?? "";
+        if (!extractedText) {
+          res.status(422).json({
+            error:
+              "Couldn't read text from this PDF — it may be scanned or image-only. Try a text-based PDF or DOCX instead.",
+          });
+          return;
+        }
+      } else if (
+        file.mimetype ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      ) {
+        const result = await mammoth.extractRawText({ buffer: file.buffer });
+        extractedText = result.value?.trim() ?? "";
+        if (!extractedText) {
+          res.status(422).json({ error: "Couldn't extract text from this DOCX file." });
+          return;
+        }
+      } else {
+        const base64 = file.buffer.toString("base64");
+        const result = await openai.chat.completions.create({
+          model: "gpt-4o",
+          max_completion_tokens: 2000,
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: "Transcribe all text visible in this image exactly as it appears. If there is little or no text, describe the image content in thorough detail so it can be used as reference material for analysis.",
+                },
+                {
+                  type: "image_url",
+                  image_url: { url: `data:${file.mimetype};base64,${base64}` },
+                },
+              ],
+            },
+          ],
+        });
+        extractedText = result.choices[0]?.message?.content?.trim() ?? "";
+        if (!extractedText) {
+          res.status(422).json({ error: "Couldn't extract content from this image." });
+          return;
+        }
+      }
+    } catch (err: unknown) {
+      req.log.error({ err }, "Document extraction failed");
+      res.status(422).json({
+        error:
+          "Couldn't read this file — try a different format or check the file isn't corrupted.",
+      });
+      return;
+    }
+
+    const truncated = extractedText.length > DOCUMENT_MAX_CHARS;
+    if (truncated) extractedText = extractedText.slice(0, DOCUMENT_MAX_CHARS);
+
+    res.json({
+      extractedText,
+      filename: file.originalname,
+      mimeType: file.mimetype,
+      truncated,
+    });
+  }
+);
+
 router.get("/council/sessions", async (req, res): Promise<void> => {
   const userId = extractUserId(req);
   const sessions = await db
@@ -205,6 +315,8 @@ router.post("/council/sessions", createSessionRateLimit, async (req, res): Promi
       query: rawQuery,
       mode,
       status: "pending",
+      documentName: parsed.data.documentName ?? undefined,
+      documentContext: parsed.data.documentContext ?? undefined,
     })
     .returning();
 
@@ -467,7 +579,8 @@ router.post("/council/sessions/:id/analyze", analyzeRateLimit, async (req, res):
           disagreementPoints: (s.disagreementPoints as object[] | null) ?? null,
           resolutionEngine: (s.resolutionEngine as object | null) ?? null,
         });
-      }
+      },
+      session.documentContext ?? undefined
     );
 
     await db

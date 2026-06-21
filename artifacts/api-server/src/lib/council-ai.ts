@@ -471,14 +471,18 @@ export async function runCouncilAnalysis(
     assumptions: string[],
     confidence: number
   ) => Promise<void>,
-  onSynthesisDone: (synthesis: object) => Promise<void>
+  onSynthesisDone: (synthesis: object) => Promise<void>,
+  documentContext?: string
 ): Promise<void> {
   const sendEvent = (data: object) => {
     res.write(`data: ${JSON.stringify(data)}\n\n`);
   };
 
   const modeInstructions = getModeInstructions(mode);
-  const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}`;
+  const docSection = documentContext
+    ? `\n\n---\nAttached document content (use this as reference material for your analysis):\n${documentContext}`
+    : "";
+  const userContent = `${query}\n\n[Analysis mode: ${mode}]\n${modeInstructions}${docSection}`;
 
   // ── Stage 1: Parallel model execution ────────────────────────────────────
   sendEvent({ type: "stage_start", stage: "models", label: "Dispatching to 3 expert models" });

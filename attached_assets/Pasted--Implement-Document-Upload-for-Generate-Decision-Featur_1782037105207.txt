@@ -1,0 +1,40 @@
+# Implement Document Upload for "Generate Decision" Feature
+
+## Goal
+Allow users to upload a document (PDF, DOCX, or image) alongside their existing input, so the AI reads the document's content and incorporates it into the generated summary/decision. This is an ADDITION to the existing "Generate Decision" flow — do not break or replace the current text-input flow. Users should be able to generate with or without an uploaded file.
+
+## Requirements
+
+### 1. Upload UI
+- Add a file upload control (drag-and-drop + click-to-browse) on the "Generate Decision" form, near the existing input field.
+- Accept file types: `.pdf`, `.docx`, `.png`, `.jpg`, `.jpeg`.
+- Show the selected filename and a remove/clear button after selection.
+- Add a reasonable file size limit (e.g. 10MB) with a clear error message if exceeded.
+- This upload should respect the existing auth gate — if the user isn't logged in and tries to generate with a file attached, the same login modal from the auth gate system should trigger first, then resume the generation after login (same pattern as the existing gated "Generate Decision" button).
+
+### 2. Server-Side Text Extraction (do NOT extract on the client)
+Handle extraction server-side (API route / Edge Function) based on file type:
+- **PDF**: Extract text using a PDF parsing library (e.g. `pdf-parse` for Node).
+- **DOCX**: Extract text using a library (e.g. `mammoth` for Node) to pull plain text/paragraphs out of the .docx XML structure.
+- **Images (.png/.jpg/.jpeg)**: These need OCR since they have no embedded text layer. Use an OCR step (e.g. Tesseract.js, or if the project already calls an AI vision-capable model API, pass the image directly to that model with a prompt to extract/describe the relevant content instead of running separate OCR — pick whichever is simpler given the existing AI integration in this codebase. Check how the AI generation call is currently structured before deciding.)
+
+### 3. Combine Extracted Content with Generation
+- Once text is extracted (from PDF/DOCX) or content is derived (from image), pass it as additional context into the same AI prompt/call that already powers "Generate Decision" — append it as a clearly labeled section (e.g. "Reference document content: ...") alongside whatever text input the user typed.
+- If the document is very long, truncate or summarize before sending to stay within the AI model's context limits — check what model/context window is currently used in the codebase before deciding on a cutoff length.
+
+### 4. Credit System Integration
+- A generation that includes an uploaded file still costs exactly 1 credit — same as a text-only generation. Do not change the existing credit deduction logic, just make sure this new flow also goes through the same credit check/deduction path already implemented.
+
+### 5. History Integration
+- When a generation includes an uploaded document, save that fact in the `generations` history table — e.g. store the original filename and file type alongside the result, so when the user views history later they can see "Generated from: report.pdf" or similar context.
+- Do not store the raw file permanently unless there's already file storage set up (e.g. Supabase Storage) — if storage isn't already configured, just extract the text, use it for generation, and discard the original file after processing (don't persist large binary files unnecessarily).
+
+### 6. Error Handling
+- If extraction fails (corrupted file, unsupported content, scanned PDF with no readable text and OCR also fails), show a clear user-facing error: "Couldn't read this file — try a different format or check the file isn't corrupted." Do not let it silently fail or crash the generation flow.
+
+## Technical Notes
+- Check the existing tech stack (Node/Next.js API routes vs Supabase Edge Functions) before choosing where extraction logic lives — keep it consistent with how the rest of the backend is structured.
+- Keep this additive — do not refactor or touch the existing auth gate, credit system, or history logic beyond what's needed to hook this new flow into them.
+- Implement and test in this order: (1) PDF upload + extraction working end-to-end with generation, (2) DOCX, (3) images/OCR — confirm each works before moving to the next, since each format has different failure modes.
+
+Please implement step by step and confirm each format works before moving to the next.

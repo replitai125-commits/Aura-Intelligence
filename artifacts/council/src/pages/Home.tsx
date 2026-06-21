@@ -7,6 +7,8 @@ import { ModeBadge } from "@/components/council/ModeBadge";
 import { useCredits } from "@/hooks/use-credits";
 import { useAuth } from "@/hooks/use-auth";
 import { track } from "@/lib/analytics";
+import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
 import {
   useGetCouncilStats,
   useCreateCouncilSession,
@@ -100,33 +102,71 @@ export default function Home() {
   const createSession = useCreateCouncilSession();
   const { credits, showGateModal } = useCredits();
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [authGateOpen, setAuthGateOpen] = useState(false);
+  const [extractingDocument, setExtractingDocument] = useState(false);
+
+  async function extractAndSubmit(q: string, file: File | null) {
+    let documentName: string | undefined;
+    let documentContext: string | undefined;
+    if (file) {
+      setExtractingDocument(true);
+      try {
+        const { data: { session: authSession } } = await supabase.auth.getSession();
+        const token = authSession?.access_token;
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/council/extract-document", {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: formData,
+        });
+        if (!res.ok) {
+          const err: { error?: string } = await res.json().catch(() => ({}));
+          toast.error(err.error ?? "Couldn't read this file — try a different format.");
+          setExtractingDocument(false);
+          return;
+        }
+        const data = await res.json() as { extractedText: string; filename: string; truncated: boolean };
+        documentName = data.filename;
+        documentContext = data.extractedText;
+        if (data.truncated) {
+          toast.info("Document was truncated to 20,000 characters for analysis.");
+        }
+      } catch {
+        toast.error("Couldn't read this file — check it isn't corrupted.");
+        setExtractingDocument(false);
+        return;
+      }
+      setExtractingDocument(false);
+    }
+    track.councilStarted({ queryLength: q.length });
+    createSession.mutate(
+      { data: { query: q, ...(documentName ? { documentName } : {}), ...(documentContext ? { documentContext } : {}) } },
+      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
+    );
+  }
 
   // Auto-submit stored query after the user signs in
   useEffect(() => {
     if (!user?.id || !pendingQuery) return;
     const q = pendingQuery;
+    const f = pendingFile;
     setPendingQuery(null);
+    setPendingFile(null);
     setAuthGateOpen(false);
-    track.councilStarted({ queryLength: q.length });
-    createSession.mutate(
-      { data: { query: q } },
-      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
-    );
+    void extractAndSubmit(q, f);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleQuerySubmit = (query: string) => {
+  const handleQuerySubmit = (query: string, file?: File) => {
     if (!user) {
       setPendingQuery(query);
+      setPendingFile(file ?? null);
       setAuthGateOpen(true);
       return;
     }
     if (credits !== null && credits <= 0) { showGateModal(); return; }
-    track.councilStarted({ queryLength: query.length });
-    createSession.mutate(
-      { data: { query } },
-      { onSuccess: (s) => setLocation(`/session/${s.id}`) }
-    );
+    void extractAndSubmit(query, file ?? null);
   };
 
   const handleTemplateClick = (query: string, templateName?: string) => {
@@ -207,13 +247,13 @@ export default function Home() {
             </div>
             <QueryInput
               onSubmit={handleQuerySubmit}
-              isLoading={createSession.isPending}
+              isLoading={createSession.isPending || extractingDocument}
               autoFocus
               initialValue={prefillQuery}
             />
             <div className="flex items-center justify-between px-1">
               <span className="text-[11px] text-muted-foreground">1 credit per analysis · {credits ?? "—"} remaining</span>
-              <span className="text-[11px] text-muted-foreground">⏎ to run · Shift+⏎ new line</span>
+              <span className="text-[11px] text-muted-foreground">PDF, DOCX & image upload supported</span>
             </div>
           </motion.div>
         </motion.div>

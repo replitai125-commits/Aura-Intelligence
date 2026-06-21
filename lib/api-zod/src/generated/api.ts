@@ -48,7 +48,9 @@ export const DeleteAllCouncilSessionsResponse = zod.object({
 
 export const CreateCouncilSessionBody = zod.object({
   "query": zod.string().min(1),
-  "mode": zod.union([zod.literal('factual_verification'),zod.literal('strategic_decision'),zod.literal('creative_ideation'),zod.literal('trade_off_analysis'),zod.literal('planning_execution'),zod.literal(null)]).nullish()
+  "mode": zod.union([zod.literal('factual_verification'),zod.literal('strategic_decision'),zod.literal('creative_ideation'),zod.literal('trade_off_analysis'),zod.literal('planning_execution'),zod.literal(null)]).nullish(),
+  "documentName": zod.string().optional().describe('Original filename of an attached document'),
+  "documentContext": zod.string().optional().describe('Extracted text content from the attached document')
 })
 
 
